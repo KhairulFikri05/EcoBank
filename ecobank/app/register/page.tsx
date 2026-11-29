@@ -26,6 +26,11 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [registrationComplete, setRegistrationComplete] = useState<{
+    name: string;
+    memberCode: string;
+    hasSession: boolean;
+  } | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -108,13 +113,11 @@ export default function RegisterPage() {
         })
       );
 
-      if (data.session) {
-        alert(`Selamat datang, ${namaTrimmed}! Akun EcoBank Anda (${memberCode}) berhasil dibuat.`);
-        router.push('/dashboard');
-      } else {
-        alert(`Akun berhasil dibuat untuk ${namaTrimmed} (${memberCode})! Silakan masuk menggunakan email dan kata sandi Anda.`);
-        router.push('/login');
-      }
+      setRegistrationComplete({
+        name: namaTrimmed,
+        memberCode,
+        hasSession: Boolean(data.session),
+      });
     } catch {
       setError('Terjadi gangguan koneksi ke server. Silakan coba lagi.');
     } finally {
@@ -265,6 +268,50 @@ export default function RegisterPage() {
       </main>
 
       <footer className="relative z-10 text-center text-sm text-white/70">&copy; EcoBank</footer>
+
+      {registrationComplete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          role="presentation"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="registration-success-title"
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl sm:p-8"
+          >
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+              <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m5 12 4 4L19 6" />
+              </svg>
+            </div>
+            <h2 id="registration-success-title" className="text-center text-xl font-bold text-slate-900">
+              Akun berhasil dibuat
+            </h2>
+            <p className="mt-2 text-center text-sm leading-relaxed text-slate-600">
+              Selamat bergabung, {registrationComplete.name}. Kartu anggota digital Anda sudah aktif.
+            </p>
+            <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-center">
+              <p className="text-xs font-medium text-emerald-800">ID Anggota</p>
+              <p className="mt-1 font-mono text-lg font-bold tracking-wider text-emerald-950">
+                {registrationComplete.memberCode}
+              </p>
+            </div>
+            {!registrationComplete.hasSession && (
+              <p className="mt-4 text-center text-xs leading-relaxed text-slate-500">
+                Silakan masuk dengan email dan kata sandi yang baru Anda daftarkan.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => router.push(registrationComplete.hasSession ? '/dashboard' : '/login')}
+              className="mt-6 w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+            >
+              {registrationComplete.hasSession ? 'Lanjut ke dashboard' : 'Masuk ke akun'}
+            </button>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
