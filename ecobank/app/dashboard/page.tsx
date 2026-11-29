@@ -70,6 +70,8 @@ export default function DashboardPage() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [expandedArticle, setExpandedArticle] = useState<number | null>(null);
   const [profileSuccessMsg, setProfileSuccessMsg] = useState<string>('');
+  const [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' | 'info' } | null>(null);
+  const [confirmingReward, setConfirmingReward] = useState<RewardItem | null>(null);
   const [greeting, setGreeting] = useState<string>('Selamat Datang');
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const mainScrollRef = useRef<HTMLDivElement>(null);
@@ -97,6 +99,16 @@ export default function DashboardPage() {
     notifPickup: true,
     avatarInitial: 'R',
   });
+
+  const notify = (message: string, kind: 'success' | 'error' | 'info' = 'success') => {
+    setToast({ message, kind });
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [impact, setImpact] = useState<Impact>({
@@ -173,6 +185,10 @@ export default function DashboardPage() {
         lastLoginAt: profile.last_login_at,
         role: profile.role,
         avatarInitial: (profile.full_name || 'N').charAt(0).toUpperCase(),
+        avatarUrl:
+          typeof user.user_metadata?.avatar_url === 'string'
+            ? user.user_metadata.avatar_url
+            : undefined,
       };
 
       setUserProfile(mappedProfile);
@@ -300,28 +316,40 @@ export default function DashboardPage() {
     router.push('/login');
   };
 
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    localStorage.removeItem('ecobank_user_profile');
+    router.push('/login');
+  };
+
   const handleRedeemReward = async (reward: RewardItem) => {
     if (impact.totalPoin < reward.points) {
-      alert(`Poin Anda tidak mencukupi (${impact.totalPoin} / ${reward.points} Pts). Silakan setor sampah lagi untuk menambah poin!`);
+      notify(`Poin belum cukup. Saldo Anda ${impact.totalPoin} Pts, sedangkan reward ini memerlukan ${reward.points} Pts.`, 'info');
       return;
     }
 
-    if (!confirm(`Tukarkan ${reward.points} Poin dengan "${reward.title}"?`)) {
-      return;
-    }
+    setConfirmingReward(reward);
+  };
 
+  const confirmRedeemReward = async (reward: RewardItem) => {
+    setConfirmingReward(null);
     const newBalance = impact.totalPoin - reward.points;
     const trxCode = `#TRX-2026-${String(Math.floor(1000 + Math.random() * 9000))}`;
     const payoutDetail = `${userProfile.payoutMethod || 'GoPay'} · ${userProfile.payoutAccount || userProfile.phone || 'Instan'}`;
 
-    if (userProfile.id) {
+    if (!userProfile.id) {
+      notify('Data akun belum siap. Muat ulang halaman, lalu coba kembali.', 'error');
+      return;
+    }
+
+    try {
       const { error: updErr } = await supabase
         .from('profiles')
         .update({ points_balance: newBalance })
         .eq('id', userProfile.id);
 
       if (updErr) {
-        alert(`Gagal memperbarui saldo poin: ${updErr.message}`);
+        notify(`Gagal memperbarui saldo poin: ${updErr.message}`, 'error');
         return;
       }
 
@@ -342,7 +370,7 @@ export default function DashboardPage() {
         .single();
 
       if (txErr) {
-        alert(`Gagal mencatat transaksi penukaran: ${txErr.message}`);
+        notify(`Gagal mencatat transaksi penukaran: ${txErr.message}`, 'error');
         return;
       }
 
@@ -362,7 +390,10 @@ export default function DashboardPage() {
         },
         ...prev,
       ]);
-      alert(`Selamat! Penukaran "${reward.title}" berhasil diproses.`);
+      notify(`Penukaran ${reward.title} berhasil diproses.`);
+    } catch (error) {
+      console.error('Redeem reward failed:', error);
+      notify('Terjadi gangguan saat menukar poin. Silakan coba kembali.', 'error');
     }
   };
 
@@ -418,7 +449,7 @@ export default function DashboardPage() {
         .single();
 
       if (txErr) {
-        alert(`Gagal mengajukan setoran: ${txErr.message}`);
+        notify(`Gagal mengajukan setoran: ${txErr.message}`, 'error');
         return;
       }
 
@@ -439,10 +470,10 @@ export default function DashboardPage() {
         wasteDetail: calculatedData.wasteDetail,
       };
       setTransactions((prev) => [newTx, ...prev]);
-      alert(`Pengajuan setoran ${trxCode} berhasil dikirim! Menunggu verifikasi petugas.`);
+      notify(`Pengajuan setoran ${trxCode} berhasil dikirim dan menunggu verifikasi.`);
     } catch (err) {
       console.error(err);
-      alert('Terjadi kesalahan saat mengirim pengajuan setoran.');
+      notify('Terjadi kesalahan saat mengirim pengajuan setoran. Silakan coba kembali.', 'error');
     }
   };
 
@@ -464,6 +495,30 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen flex" style={{ background: '#f6fbf7', fontFamily: 'var(--font-sans), "Plus Jakarta Sans", -apple-system, sans-serif' }}>
+      {toast && (
+        <div
+          role={toast.kind === 'error' ? 'alert' : 'status'}
+          aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}
+          className={`fixed right-4 top-20 z-[120] flex w-[calc(100%-2rem)] max-w-sm items-start gap-3 rounded-2xl border bg-white p-4 shadow-xl ${
+            toast.kind === 'error'
+              ? 'border-rose-200 text-rose-900'
+              : toast.kind === 'info'
+                ? 'border-amber-200 text-amber-950'
+                : 'border-emerald-200 text-emerald-950'
+          }`}
+        >
+          <span
+            className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${
+              toast.kind === 'error' ? 'bg-rose-500' : toast.kind === 'info' ? 'bg-amber-500' : 'bg-emerald-500'
+            }`}
+            aria-hidden="true"
+          />
+          <p className="min-w-0 flex-1 text-sm leading-relaxed">{toast.message}</p>
+          <button type="button" onClick={() => setToast(null)} aria-label="Tutup notifikasi" className="shrink-0 rounded-md px-1 text-slate-400 hover:text-slate-700">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+      )}
 
       {/* Mobile overlay */}
       {sidebarOpen && (
@@ -557,7 +612,11 @@ export default function DashboardPage() {
               }}
             >
               <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shadow-md" style={{ background: 'linear-gradient(135deg, #34d399, #10b981)', color: '#064e3b' }}>
-                {userProfile.avatarInitial}
+                {userProfile.avatarUrl ? (
+                  <Image src={userProfile.avatarUrl} alt="" width={40} height={40} unoptimized className="h-full w-full rounded-xl object-cover" />
+                ) : (
+                  userProfile.avatarInitial
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold text-white truncate group-hover:text-emerald-200 transition-colors">
@@ -1128,7 +1187,7 @@ export default function DashboardPage() {
                       .eq('id', updated.id);
 
                     if (updErr) {
-                      alert(`Gagal menyimpan profil: ${updErr.message}`);
+                      notify(`Gagal menyimpan profil: ${updErr.message}`, 'error');
                       return;
                     }
                   }
@@ -1137,6 +1196,7 @@ export default function DashboardPage() {
                   setTimeout(() => setProfileSuccessMsg(''), 3500);
                 } catch (err) {
                   console.warn('Save profile error:', err);
+                  notify('Profil belum berhasil disimpan. Silakan coba kembali.', 'error');
                 }
               }}
             />
@@ -1144,6 +1204,41 @@ export default function DashboardPage() {
 
         </main>
       </div>
+
+      {confirmingReward && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="redeem-confirm-title"
+            className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl"
+          >
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700" aria-hidden="true">
+              <IconGift className="h-5 w-5" />
+            </div>
+            <h2 id="redeem-confirm-title" className="text-lg font-bold text-slate-900">Konfirmasi penukaran</h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              Tukarkan <strong>{confirmingReward.points} poin</strong> untuk <strong>{confirmingReward.title}</strong>?
+            </p>
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmingReward(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => confirmRedeemReward(confirmingReward)}
+                className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+              >
+                Tukarkan poin
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
