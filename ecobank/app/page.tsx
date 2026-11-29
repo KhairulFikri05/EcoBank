@@ -147,7 +147,7 @@ export default function LandingPage() {
     isLive: false,
   });
   const [wasteCategories, setWasteCategories] = useState<PublicWasteCategory[]>(DEFAULT_WASTE_CATEGORIES);
-  const [publicDropPoints, setPublicDropPoints] = useState<MitraLocation[]>(mitraLocations);
+  const [publicDropPoints, setPublicDropPoints] = useState<MitraLocation[]>(mitraLocations.slice(0, 3));
 
   useEffect(() => {
     const onScroll = () => setScrollY(window.scrollY);
@@ -162,7 +162,7 @@ export default function LandingPage() {
         const [statsRes, wcRes, dpRes] = await Promise.all([
           supabase.rpc("get_public_impact_stats"),
           supabase.from("waste_categories").select("*").eq("is_active", true).order("name", { ascending: true }),
-          supabase.from("drop_points").select("*").eq("is_active", true).order("mitra_code", { ascending: true }),
+          supabase.from("drop_points").select("*").eq("is_active", true).order("mitra_code", { ascending: true }).limit(3),
         ]);
 
         if (!isMounted) return;
@@ -947,6 +947,76 @@ export default function LandingPage() {
       </section>
 
 
+
+      {/* ══════════════════════════════════════
+          MITRA DROP POINT
+      ══════════════════════════════════════ */}
+      <section className="py-10" style={{ background: "#f8fdf9" }}>
+        <div className="max-w-7xl mx-auto px-5 lg:px-10">
+          {/* Header row */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+            <div>
+              <span
+                className="inline-block text-xs font-bold uppercase tracking-[0.18em] px-3.5 py-1.5 rounded-full mb-2"
+                style={{ background: "#dcfce7", color: "#15803d", border: "1px solid #bbf7d0" }}
+              >
+                {impactStats.totalDropPoints} Mitra Drop Point Aktif
+              </span>
+              <h2
+                className="text-xl md:text-2xl font-extrabold"
+                style={{ color: "#0a1f0e", letterSpacing: "-0.03em" }}
+              >
+                Lokasi Penyetoran Sampah
+              </h2>
+            </div>
+            <p className="text-sm" style={{ color: "#6b7280" }}>
+              Setorkan sampah terpilah ke jaringan mitra aktif kami.
+            </p>
+          </div>
+
+          {/* Cards grid — 3 columns on md+ */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {publicDropPoints.map((dp) => {
+              const hours = dp.openingHours?.[0];
+              const showHours = hours && hours !== "Belum Tersedia";
+              return (
+                <div
+                  key={dp.id}
+                  className="rounded-xl p-4 bg-white flex flex-col gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                  style={{ border: "1.5px solid #e5f7ea" }}
+                >
+                  {/* Badge row */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                      {dp.district}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      {showHours ? hours : "Aktif"}
+                    </span>
+                  </div>
+
+                  {/* Name + Address */}
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 leading-snug mb-1">{dp.name}</h3>
+                    <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">{dp.address}</p>
+                  </div>
+
+                  {/* Direction link */}
+                  <a
+                    href={getGoogleMapsDirectionsUrl(dp)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-bold text-emerald-700 hover:text-emerald-800 self-start"
+                  >
+                    Petunjuk Arah →
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* ══════════════════════════════════════
           CTA SECTION
