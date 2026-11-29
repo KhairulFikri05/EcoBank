@@ -9,6 +9,7 @@ export default function WasteCalculator() {
   const { wasteTypes } = useWaste();
   // const { addPoints } = usePoints(); // Ketergantungan dengan tugas B
   const [weights, setWeights] = useState({});
+  const [successMessage, setSuccessMessage] = useState('');
 
   const handleWeightChange = (id, weight) => {
     setWeights(prev => ({ ...prev, [id]: weight }));
@@ -34,7 +35,7 @@ export default function WasteCalculator() {
   const handleSimpanSetoran = () => {
     if (totals.totalPoin > 0) {
       // addPoints(totals.totalPoin, 'Setor Sampah'); 
-      alert(`Berhasil menyimpan setoran! +${totals.totalPoin} Poin akan ditambahkan.`);
+      setSuccessMessage(`Setoran berhasil disimpan. ${totals.totalPoin} poin akan ditambahkan.`);
       setWeights({}); // Reset form setelah simpan
     }
   };
@@ -58,6 +59,12 @@ export default function WasteCalculator() {
         <p className="font-bold text-green-700">Total Poin: {totals.totalPoin}</p>
         <p className="text-sm text-gray-600">Emisi Dicegah: {totals.totalEmisi.toFixed(2)} kg CO2</p>
       </div>
+
+      {successMessage && (
+        <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          {successMessage}
+        </p>
+      )}
       
       {/* Tombol Fitur 3 */}
       <button 

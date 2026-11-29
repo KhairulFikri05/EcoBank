@@ -37,6 +37,12 @@ interface UserProfile {
   points_balance?: number;
 }
 
+function removeEmoji(text: string): string {
+  return text
+    .replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u20E3\u200D]/gu, "")
+    .replace(/[ \t]+([,.!?])/g, "$1");
+}
+
 // ─── Image Fallback (when GEMINI_API_KEY missing or API fails with image) ────
 function imageFallback(categories: WasteCategory[]): string {
   const catList = categories
@@ -46,7 +52,7 @@ function imageFallback(categories: WasteCategory[]): string {
     )
     .join("\n");
 
-  return `📸 Foto sampahmu sudah diterima! Saat ini analisis gambar otomatis sedang dalam mode offline/terbatas, tapi kamu bisa mencocokkannya dengan panduan kategori EcoBank berikut:\n\n**Kategori Sampah Aktif:**\n${catList}\n\n**Syarat Kebersihan Sebelum Setor:**\n• Kosongkan & bilas kemasan dari sisa makanan/minuman\n• Pastikan dalam kondisi kering dan tidak tercampur sampah basah/organik\n• Pipihkan botol plastik atau kardus agar hemat ruang saat disetor ke drop point 🌿`;
+  return `Foto sampah Anda sudah diterima. Saat ini analisis gambar otomatis sedang dalam mode terbatas, tetapi Anda bisa mencocokkannya dengan panduan kategori EcoBank berikut:\n\n**Kategori Sampah Aktif:**\n${catList}\n\n**Syarat Kebersihan Sebelum Setor:**\n• Kosongkan dan bilas kemasan dari sisa makanan atau minuman\n• Pastikan dalam kondisi kering dan tidak tercampur sampah basah atau organik\n• Pipihkan botol plastik atau kardus agar hemat ruang saat disetor ke drop point.`;
 }
 
 // ─── Keyword fallback (no API key / API error) ────────────────────────────────
@@ -96,7 +102,7 @@ function keywordFallback(
     if (cat) {
       const pts = Math.round(weight * cat.points_per_kg);
       const co2 = (weight * cat.co2_per_kg).toFixed(2);
-      return `Estimasi untuk **${weight} kg ${cat.name}**:\n• **${pts} Poin EcoBank** (${cat.points_per_kg} Poin/kg)\n• **${co2} kg CO₂** berhasil dikurangi 🌱\n\nPastikan sampah bersih dan kering sebelum disetor ke drop point terdekat ya!`;
+      return `Estimasi untuk **${weight} kg ${cat.name}**:\n• **${pts} Poin EcoBank** (${cat.points_per_kg} Poin/kg)\n• **${co2} kg CO₂** berhasil dikurangi\n\nPastikan sampah bersih dan kering sebelum disetor ke drop point terdekat.`;
     }
   }
 
@@ -122,7 +128,7 @@ function keywordFallback(
         return `• **${dp.name}** — ${area}${hoursText}\n  ${dp.address}`;
       })
       .join("\n");
-    return `📍 **Mitra Drop Point Aktif EcoBank:**\n\n${list}\n\nBawa sampah terpilah dan tunjukkan QR ID anggota EcoBank kamu saat menyetor!`;
+    return `**Mitra Drop Point Aktif EcoBank:**\n\n${list}\n\nBawa sampah terpilah dan tunjukkan QR ID anggota EcoBank saat menyetor.`;
   }
 
   if (
@@ -145,7 +151,7 @@ function keywordFallback(
       typeof userPoints === "number"
         ? `\n\nSaldo poinmu saat ini: **${userPoints} Poin**.`
         : "";
-    return `🎁 **Rekomendasi Katalog Hadiah EcoBank:**\n\n${list}${pointsNote}\n\nKamu bisa menukar poin langsung melalui Dashboard Nasabah!`;
+    return `**Rekomendasi Katalog Hadiah EcoBank:**\n\n${list}${pointsNote}\n\nAnda bisa menukar poin langsung melalui Dashboard Nasabah.`;
   }
 
   if (
@@ -159,20 +165,20 @@ function keywordFallback(
       c.name.toLowerCase().includes("plastik")
     );
     if (lastMsg.includes("plastik") && plasticCat) {
-      return `♻️ **Syarat & Tips Setor ${plasticCat.name}:**\n• Kosongkan dan bilas botol/kemasan dari sisa minuman atau makanan\n• Lepaskan label kertas/plastik bila memungkinkan dan pipihkan botol agar hemat ruang\n• Pastikan dalam kondisi kering dan tidak tercampur sampah basah/organik\n• Tarif saat ini: **${plasticCat.points_per_kg} Poin/kg** (${plasticCat.co2_per_kg} kg CO₂/kg)`;
+      return `**Syarat & Tips Setor ${plasticCat.name}:**\n• Kosongkan dan bilas botol atau kemasan dari sisa minuman atau makanan\n• Lepaskan label kertas atau plastik bila memungkinkan dan pipihkan botol agar hemat ruang\n• Pastikan dalam kondisi kering dan tidak tercampur sampah basah atau organik\n• Tarif saat ini: **${plasticCat.points_per_kg} Poin/kg** (${plasticCat.co2_per_kg} kg CO₂/kg)`;
     }
     const catList = categories
       .slice(0, 5)
       .map((c) => `• **${c.name}**: ${c.points_per_kg} Poin/kg`)
       .join("\n");
-    return `♻️ **Panduan Pilah Sampah EcoBank:**\n\nKategori yang diterima:\n${catList}\n\nPastikan sampah dalam kondisi bersih, kering, dan terpilah sesuai jenisnya sebelum disetor!`;
+    return `**Panduan Pilah Sampah EcoBank:**\n\nKategori yang diterima:\n${catList}\n\nPastikan sampah dalam kondisi bersih, kering, dan terpilah sesuai jenisnya sebelum disetor.`;
   }
 
   const catList = categories
     .slice(0, 5)
     .map((c) => `• **${c.name}**: ${c.points_per_kg} Poin/kg`)
     .join("\n");
-  return `Halo! Saya **EcoBot** 🌿 Asisten resmi EcoBank.\n\nSaya bisa membantu:\n• **Identifikasi Foto Sampah**: kirim foto sampahmu untuk cek jenis & kelayakannya\n• **Kalkulator Poin**: ketik mis. *"Hitung poin 2 kg botol plastik"*\n• **Lokasi Drop Point**: info bank sampah mitra terdekat\n• **Tukar Hadiah**: rekomendasi reward sesuai poinmu\n\n**Tarif kategori aktif:**\n${catList}`;
+  return `Halo, saya **EcoBot**, asisten EcoBank.\n\nSaya bisa membantu:\n• **Identifikasi foto sampah**: kirim foto untuk mengecek jenis dan kelayakannya\n• **Kalkulator poin**: ketik misalnya *"Hitung poin 2 kg botol plastik"*\n• **Lokasi drop point**: informasi bank sampah mitra terdekat\n• **Tukar hadiah**: rekomendasi reward sesuai saldo poin\n\n**Tarif kategori aktif:**\n${catList}`;
 }
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
@@ -256,6 +262,7 @@ Aturan ketat:
 - Jawab HANYA topik seputar pengelolaan sampah, daur ulang, lingkungan, dan layanan EcoBank. Jika ditanya di luar topik tersebut, tolak dengan sopan dan arahkan kembali ke layanan EcoBank.
 - Gunakan Bahasa Indonesia yang ramah, ringkas, dan solutif.
 - Gunakan format **bold** untuk angka penting/nama kategori dan bullet list (•) agar mudah dibaca.
+- Jangan gunakan emoji; gunakan bahasa yang natural dan profesional.
 - Untuk estimasi poin: berat (kg) × points_per_kg. Untuk estimasi CO₂: berat (kg) × co2_per_kg.`;
 
     const apiKey = process.env.GEMINI_API_KEY;
@@ -324,23 +331,25 @@ Aturan ketat:
     }
 
     const data = await response.json();
-    const reply =
+    const fallbackReply = keywordFallback(
+      messages,
+      categories,
+      dropPoints,
+      rewards,
+      userProfile,
+      Boolean(imageBase64)
+    );
+    const rawReply =
       data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ||
-      keywordFallback(
-        messages,
-        categories,
-        dropPoints,
-        rewards,
-        userProfile,
-        Boolean(imageBase64)
-      );
+      fallbackReply;
+    const reply = removeEmoji(rawReply).trim() || fallbackReply;
 
     return NextResponse.json({ reply });
   } catch {
     return NextResponse.json(
       {
         reply:
-          "Maaf, EcoBot sedang mengalami kendala sementara. Silakan coba kirim pertanyaanmu lagi sebentar lagi ya! 🌿",
+          "Maaf, EcoBot sedang mengalami kendala sementara. Silakan coba kirim pertanyaan Anda kembali.",
       },
       { status: 200 }
     );

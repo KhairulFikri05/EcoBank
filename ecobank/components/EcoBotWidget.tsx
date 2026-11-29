@@ -131,8 +131,6 @@ function renderFormattedText(text: string) {
 export default function EcoBotWidget() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
-  const [showSpeechBubble, setShowSpeechBubble] = useState(false);
-  const [bubbleDismissed, setBubbleDismissed] = useState(false);
   const [userProfile, setUserProfile] = useState<StoredUserProfile | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     createGreeting(),
@@ -169,15 +167,6 @@ export default function EcoBotWidget() {
     }
   }, [pathname]);
 
-  // Auto-show speech bubble 3 seconds after page load when closed
-  useEffect(() => {
-    if (isHiddenRoute || isOpen || bubbleDismissed) return;
-    const timer = setTimeout(() => {
-      setShowSpeechBubble(true);
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, [isHiddenRoute, isOpen, bubbleDismissed]);
-
   // Auto-scroll to bottom on new messages or loading state
   useEffect(() => {
     if (isOpen) {
@@ -194,7 +183,6 @@ export default function EcoBotWidget() {
 
   const handleOpenChat = () => {
     setIsOpen(true);
-    setShowSpeechBubble(false);
   };
 
   const handleReset = () => {
@@ -291,7 +279,7 @@ export default function EcoBotWidget() {
         {
           role: "assistant",
           content:
-            "Koneksi terganggu. Pastikan internetmu aktif lalu coba kirim ulang ya! 🌿",
+            "Koneksi terganggu. Pastikan internetmu aktif lalu coba kirim ulang.",
         },
       ]);
       triggerPopAnimation();
@@ -352,34 +340,9 @@ export default function EcoBotWidget() {
         }
       `}</style>
 
-      {/* Kondisi Tertutup: Floating Trigger + Auto Speech Bubble */}
+      {/* Kondisi tertutup: tombol bantuan yang tidak muncul otomatis */}
       {!isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-end gap-3">
-          {showSpeechBubble && (
-            <div className="relative max-w-[230px] rounded-2xl rounded-br-sm bg-white/95 backdrop-blur-md border border-emerald-200 shadow-xl px-3.5 py-2.5 pr-7 text-xs text-slate-700 leading-relaxed animate-in fade-in slide-in-from-right-2 duration-300">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSpeechBubble(false);
-                  setBubbleDismissed(true);
-                }}
-                aria-label="Tutup pesan sambutan"
-                className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer text-[11px] font-bold"
-              >
-                ✕
-              </button>
-              <button
-                type="button"
-                onClick={handleOpenChat}
-                className="text-left font-medium text-slate-700 hover:text-emerald-800 transition-colors cursor-pointer"
-              >
-                Bingung pilah sampah atau cek poin?{" "}
-                <span className="font-bold text-emerald-700">Tanya aku!</span>
-              </button>
-            </div>
-          )}
-
+        <div className="fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
           <button
             type="button"
             onClick={handleOpenChat}
@@ -414,7 +377,7 @@ export default function EcoBotWidget() {
       {/* Kondisi Terbuka: Chat Drawer */}
       {isOpen && (
         <div
-          className="fixed bottom-6 right-6 z-50 w-[360px] sm:w-[400px] h-[540px] max-h-[82vh] rounded-3xl overflow-hidden flex flex-col border border-emerald-200/80 shadow-2xl backdrop-blur-xl bg-white/95"
+          className="fixed bottom-3 right-3 z-50 flex h-[min(540px,85vh)] max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-3xl border border-emerald-200/80 bg-white/95 shadow-2xl backdrop-blur-xl sm:bottom-6 sm:right-6 sm:h-[540px] sm:w-[400px]"
           style={{ boxShadow: "0 24px 60px rgba(6, 78, 59, 0.25)" }}
         >
           {/* Header */}
