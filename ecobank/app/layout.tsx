@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import EcoBotWidget from "@/components/EcoBotWidget";
 
 const outfit = Outfit({
   variable: "--font-heading",
@@ -35,6 +36,7 @@ export default function RootLayout({
         style={{ fontFamily: "var(--font-sans), sans-serif" }}
       >
         {children}
+        <EcoBotWidget />
       </body>
     </html>
   );
