@@ -316,7 +316,13 @@ export default function DashboardPage() {
     router.push('/login');
   };
 
-  const handleRedeemReward = (reward: RewardItem) => {
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    localStorage.removeItem('ecobank_user_profile');
+    router.push('/login');
+  };
+
+  const handleRedeemReward = async (reward: RewardItem) => {
     if (impact.totalPoin < reward.points) {
       notify(`Poin belum cukup. Saldo Anda ${impact.totalPoin} Pts, sedangkan reward ini memerlukan ${reward.points} Pts.`, 'info');
       return;
