@@ -1,374 +1,56 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useWaste } from '@/hooks/useWaste';
-import { CalculatorContext, StandardCalculationStrategy } from '@/lib/wasteStrategy';
-
-// ─── Types ───────────────────────────────────────────────────────────────────
-type TabId = 'beranda' | 'setor' | 'riwayat' | 'edukasi' | 'profil';
-
-type Transaction = {
-  id: string;
-  type: 'Setor' | 'Tukar';
-  description: string;
-  amount: number;
-  date: string;
-};
-
-type Impact = {
-  totalKg: number;
-  totalPoin: number;
-  totalEmisi: number;
-};
-
-type WasteItem = {
-  id: string;
-  nama?: string;
-  name?: string;
-  poinPerKg: number;
-  emisiPerKg: number;
-};
-
-type DropoffPayload = {
-  wasteType?: string;
-  weight?: number;
-  totalPoin: number;
-  totalEmisi: number;
-};
-
-type RewardItem = {
-  id: string;
-  title: string;
-  category: string;
-  points: number;
-  provider: string;
-  iconBg: string;
-};
-
-type UserProfile = {
-  nama: string;
-  email: string;
-  phone: string;
-  address: string;
-  joinDate: string;
-  level: string;
-  idNasabah: string;
-  dropPointFavorit: string;
-  avatarInitial: string;
-};
-
-// ─── SVG Logo Matching Landing Page (EcoBankMark) ─────────────────────────────
-function EcoBankMark({ size = 38 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-label="EcoBank Logo"
-      className="flex-shrink-0"
-    >
-      <defs>
-        <linearGradient id="db-lg1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#22c55e" />
-          <stop offset="100%" stopColor="#15803d" />
-        </linearGradient>
-        <linearGradient id="db-lg2" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#dcfce7" />
-          <stop offset="100%" stopColor="#bbf7d0" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M24 2 L41.3 11 L41.3 29 L24 38 L6.7 29 L6.7 11 Z"
-        fill="url(#db-lg1)"
-      />
-      <path
-        d="M24 11 C31 14 35 20 32 26 C29 32 22 33 18 29 C14 25 15 17 20 13 C21.5 11.8 23 11 24 11 Z"
-        fill="url(#db-lg2)"
-      />
-      <path
-        d="M24 11 C23 19 21 26 20 32"
-        stroke="#15803d"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <path d="M23 16 C26 14.5 29 15.5 31 18" stroke="#15803d" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.7" />
-      <path d="M22 21 C25 19.5 29 20.5 31 23" stroke="#15803d" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.7" />
-      <path
-        d="M20 32 L20 37"
-        stroke="#bbf7d0"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <ellipse cx="20" cy="37" rx="4" ry="1.5" fill="#bbf7d0" opacity="0.6" />
-    </svg>
-  );
-}
-
-// ─── SVG Icons ────────────────────────────────────────────────────────────────
-function IconHome({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-    </svg>
-  );
-}
-function IconRecycle({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-    </svg>
-  );
-}
-function IconHistory({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-    </svg>
-  );
-}
-function IconBook({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-    </svg>
-  );
-}
-function IconUser({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-    </svg>
-  );
-}
-function IconLeaf({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-    </svg>
-  );
-}
-function IconCamera({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-    </svg>
-  );
-}
-function IconUpload({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-    </svg>
-  );
-}
-function IconChevronRight({ className = "w-4 h-4" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-    </svg>
-  );
-}
-function IconChevronLeft({ className = "w-4 h-4" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-    </svg>
-  );
-}
-function IconSidebar({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6z" />
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M9 4v16" />
-    </svg>
-  );
-}
-function IconWeight({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
-    </svg>
-  );
-}
-function IconStar({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-    </svg>
-  );
-}
-function IconLogout({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-    </svg>
-  );
-}
-function IconMenu({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-    </svg>
-  );
-}
-function IconX({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-    </svg>
-  );
-}
-function IconTrend({ className = "w-4 h-4" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-    </svg>
-  );
-}
-function IconCheck({ className = "w-4 h-4" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
-    </svg>
-  );
-}
-function IconMapPin({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-    </svg>
-  );
-}
-function IconGift({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M12 8v13m0-13V4.5a2.5 2.5 0 00-5 0V8h5zm0 0v13m0-13V4.5a2.5 2.5 0 015 0V8h-5zM4 8h16a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1zm1 5h14v7a2 2 0 01-2 2H7a2 2 0 01-2-2v-7z" />
-    </svg>
-  );
-}
-function IconTrash({ className = "w-4 h-4" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-    </svg>
-  );
-}
-function IconShield({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-    </svg>
-  );
-}
-function IconEdit({ className = "w-4 h-4" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-    </svg>
-  );
-}
-
-// ─── Waste Icon by ID ─────────────────────────────────────────────────────────
-function WasteIcon({ id, className = "w-5 h-5" }: { id: string; className?: string }) {
-  if (id === 'plastik') return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-    </svg>
-  );
-  if (id === 'kertas') return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-    </svg>
-  );
-  if (id === 'logam') return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M9 3H7a2 2 0 00-2 2v14a2 2 0 002 2h2M9 3h6M9 3v18m6-18h2a2 2 0 012 2v14a2 2 0 01-2 2h-2M15 3v18" />
-    </svg>
-  );
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M21 10.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l2.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" />
-    </svg>
-  );
-}
-
-// ─── Education Articles ───────────────────────────────────────────────────────
-const educationArticles = [
-  {
-    id: 1,
-    title: "Cara Memilah Sampah yang Benar",
-    excerpt: "Pemilahan sampah dari sumbernya adalah kunci keberhasilan daur ulang. Pelajari kategori sampah organik, anorganik, dan B3.",
-    readTime: "4 menit",
-    category: "Dasar",
-    icon: <IconTrash className="w-5 h-5" />,
-    content: "Pemilahan sampah dari sumbernya adalah langkah paling mendasar dalam pengelolaan sampah yang baik. Sampah dibagi menjadi tiga kategori utama:\n\n• Sampah Organik: sisa makanan, daun, ranting — dapat dikompos\n• Sampah Anorganik: plastik, kaca, logam, kertas — dapat didaur ulang\n• Sampah B3 (Bahan Berbahaya & Beracun): baterai, cat, obat-obatan — perlu penanganan khusus\n\nSediakan minimal 3 tempat sampah berbeda di rumah Anda dengan label yang jelas. Biasakan untuk memilah sejak sampah dihasilkan, bukan setelah terkumpul bercampur.",
-  },
-  {
-    id: 2,
-    title: "Jenis Plastik & Cara Daur Ulang",
-    excerpt: "Tidak semua plastik bisa didaur ulang dengan cara yang sama. Kenali kode segitiga di bawah produk plastik Anda.",
-    readTime: "5 menit",
-    category: "Plastik",
-    icon: <WasteIcon id="plastik" className="w-5 h-5" />,
-    content: "Plastik memiliki 7 kode daur ulang berbeda yang tercetak pada produknya:\n\n• Kode 1 (PET): botol minuman, dapat didaur ulang dengan nilai tinggi\n• Kode 2 (HDPE): botol deterjen, susu — mudah didaur ulang\n• Kode 3 (PVC): pipa, kulit sintetis — sulit didaur ulang\n• Kode 4 (LDPE): kantong plastik, kemasan fleksibel\n• Kode 5 (PP): wadah makanan, sedotan — dapat didaur ulang\n• Kode 6 (PS): styrofoam — sulit didaur ulang\n• Kode 7 (Lainnya): campuran, umumnya tidak bisa didaur ulang\n\nEcoBank menerima plastik kode 1, 2, 4, dan 5 dengan nilai poin tertinggi.",
-  },
-  {
-    id: 3,
-    title: "Dampak Sampah pada Lingkungan",
-    excerpt: "Setiap tahun 8 juta ton sampah plastik masuk ke lautan. Pelajari dampak nyata dan apa yang bisa kita lakukan.",
-    readTime: "6 menit",
-    category: "Lingkungan",
-    icon: <IconLeaf className="w-5 h-5" />,
-    content: "Dampak sampah yang tidak terkelola dengan baik sangat masif:\n\n• Pencemaran laut: 8 juta ton plastik masuk ke lautan setiap tahun, mengancam biota laut\n• Emisi gas rumah kaca: sampah organik yang membusuk menghasilkan metana (CH₄), gas 25x lebih kuat dari CO₂\n• Pencemaran tanah: plastik membutuhkan 400-1000 tahun untuk terurai\n• Kesehatan manusia: mikroplastik telah ditemukan dalam darah dan ASI manusia\n\nDengan mendepositkan sampah ke EcoBank, Anda secara langsung mencegah sampah masuk ke TPA dan mengurangi emisi karbon komunitas.",
-  },
-  {
-    id: 4,
-    title: "Tips Zero Waste Rumah Tangga",
-    excerpt: "Kurangi sampah dari sumbernya. Panduan praktis menerapkan gaya hidup minim sampah di rumah sehari-hari.",
-    readTime: "5 menit",
-    category: "Gaya Hidup",
-    icon: <IconHome className="w-5 h-5" />,
-    content: "Zero waste bukan berarti nol sampah, tetapi meminimalkan sampah sebisa mungkin. Mulai dari hal kecil:\n\n• Bawa tas belanja sendiri dan hindari kantong plastik sekali pakai\n• Pilih produk dengan kemasan minimal atau kemasan yang dapat didaur ulang\n• Gunakan wadah/botol minum sendiri saat bepergian\n• Beli bahan makanan secukupnya untuk mengurangi food waste\n• Pilih produk lokal untuk mengurangi jejak karbon transportasi\n• Perbaiki barang yang rusak sebelum membeli baru (repair culture)\n• Gunakan kembali wadah bekas untuk penyimpanan lain\n\nMulai dengan 1-2 perubahan kecil dan tambahkan secara bertahap.",
-  },
-  {
-    id: 5,
-    title: "Ekonomi Sirkular: Sampah jadi Nilai",
-    excerpt: "Bagaimana sampah bisa menjadi sumber daya berharga dalam sistem ekonomi sirkular yang berkelanjutan.",
-    readTime: "7 menit",
-    category: "Ekonomi",
-    icon: <IconRecycle className="w-5 h-5" />,
-    content: "Ekonomi sirkular adalah model ekonomi yang bertujuan menghilangkan limbah dan menjaga sumber daya tetap digunakan selama mungkin.\n\nPrinsip utama:\n• Rancang dengan nol limbah — produk dirancang agar mudah diperbaiki dan didaur ulang\n• Perpanjang siklus hidup produk melalui reuse, repair, dan refurbish\n• Daur ulang sebagai pilihan terakhir — bukan tujuan utama\n\nEcoBank adalah bagian dari ekosistem ekonomi sirkular: sampah Anda menjadi bahan baku industri daur ulang, menghasilkan poin yang bisa ditukar reward nyata, sekaligus mengurangi kebutuhan bahan baku baru yang merusak alam.",
-  },
-  {
-    id: 6,
-    title: "Kompos dari Sampah Organik",
-    excerpt: "Ubah sisa dapur Anda menjadi pupuk alami berkualitas tinggi. Panduan membuat kompos sederhana di rumah.",
-    readTime: "6 menit",
-    category: "Organik",
-    icon: <IconLeaf className="w-5 h-5" />,
-    content: "Komposting adalah proses mengubah bahan organik menjadi pupuk alami melalui aktivitas mikroorganisme.\n\nBahan yang bisa dikompos:\n• Kulit buah dan sayuran, sisa makanan (hindari daging/ikan)\n• Daun kering, potongan rumput, ranting kecil\n• Ampas kopi dan teh, cangkang telur\n\nCara membuat kompos sederhana:\n1. Siapkan wadah atau lubang di tanah\n2. Lapisi dengan tanah atau kompos matang\n3. Tambahkan bahan hijau (sisa makanan) dan coklat (daun kering) bergantian\n4. Jaga kelembaban — tidak terlalu basah atau kering\n5. Aduk setiap 1-2 minggu untuk aerasi\n6. Kompos siap dalam 4-8 minggu\n\nKompos matang berwarna coklat gelap, berbau tanah segar, dan berstruktur remah.",
-  },
-];
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import { getGoogleMapsDirectionsUrl, mitraLocations, type MitraLocation } from '@/lib/mitraLocations';
+import {
+  TabId,
+  Transaction,
+  Impact,
+  DropoffPayload,
+  DropPointOption,
+  WasteItem,
+  RewardItem,
+  EducationArticleItem,
+  UserProfile,
+} from '@/components/dashboard/types';
+import {
+  EcoBankMark,
+  IconHome,
+  IconRecycle,
+  IconHistory,
+  IconBook,
+  IconUser,
+  IconLeaf,
+  IconChevronRight,
+  IconChevronLeft,
+  IconSidebar,
+  IconStar,
+  IconLogout,
+  IconCheck,
+  IconMapPin,
+  IconGift,
+  IconShield,
+  IconEdit,
+  WasteIcon,
+  IconNavigation,
+  RewardIcon,
+} from '@/components/dashboard/DashboardIcons';
+import { HeroStatSlider } from '@/components/dashboard/HeroStatSlider';
+import { CalculatorSection } from '@/components/dashboard/SetorSampahSection';
+import { RiwayatTransaksiSection } from '@/components/dashboard/RiwayatTransaksiSection';
+import { EdukasiSection } from '@/components/dashboard/EdukasiSection';
+import { ProfilSection } from '@/components/dashboard/ProfilSection';
 
 // ─── Popular Rewards Catalog ──────────────────────────────────────────────────
 const availableRewards: RewardItem[] = [
-  { id: 'rew-1', title: 'Voucher GoPay Rp 10.000', category: 'e-Wallet', points: 100, provider: 'GoPay', iconBg: '#00aa13' },
-  { id: 'rew-2', title: 'Pulsa Seluler Rp 25.000', category: 'Telekomunikasi', points: 240, provider: 'Telkomsel', iconBg: '#e11932' },
-  { id: 'rew-3', title: 'Token Listrik PLN Rp 20.000', category: 'Utilitas', points: 200, provider: 'PLN', iconBg: '#0284c7' },
-  { id: 'rew-4', title: 'Adopsi Bibit Pohon Mangrove', category: 'Penghijauan', points: 150, provider: 'EcoGreen Foundation', iconBg: '#16a34a' },
-];
-
-// ─── Nearby Drop Points ───────────────────────────────────────────────────────
-const nearbyDropPoints = [
-  { id: 'dp-1', name: 'Bank Sampah Syiah Kuala', distance: '0.8 km', hours: '08:00 - 16:00', status: 'Buka Sekarang', address: 'Jl. Teuku Nyak Arief No. 42' },
-  { id: 'dp-2', name: 'Bank Sampah Ulee Kareng', distance: '1.6 km', hours: '09:00 - 17:00', status: 'Buka Sekarang', address: 'Jl. Lamreung No. 18' },
+  { id: 'rew-1', title: 'Voucher GoPay Rp 10.000', category: 'e-Wallet · Instan', points: 100, provider: 'GoPay', iconBg: '#00aa13' },
+  { id: 'rew-2', title: 'Pulsa Seluler Rp 25.000', category: 'e-Wallet · Instan', points: 240, provider: 'Telkomsel', iconBg: '#e11932' },
+  { id: 'rew-3', title: 'Token Listrik PLN Rp 20.000', category: 'Utilitas · Instan', points: 200, provider: 'PLN', iconBg: '#0284c7' },
+  { id: 'rew-4', title: 'Adopsi Bibit Pohon Mangrove', category: 'Penghijauan · EcoGreen', points: 150, provider: 'EcoGreen Foundation', iconBg: '#16a34a' },
 ];
 
 // ─── Dynamic Time Greeting Function ───────────────────────────────────────────
@@ -380,183 +62,25 @@ function getDynamicGreeting() {
   return 'Selamat Malam';
 }
 
-// ─── Live Camera Modal Component ──────────────────────────────────────────────
-function LiveCameraModal({
-  isOpen,
-  onClose,
-  onCapture,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  onCapture: (dataUrl: string, filename: string) => void;
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [stream, setStream] = useState<MediaStream | null>(null);
-  const [cameraError, setCameraError] = useState<string>('');
-  const [isCapturing, setIsCapturing] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!isOpen) {
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
-        setStream(null);
-      }
-      setCameraError('');
-      return;
-    }
-
-    let activeStream: MediaStream | null = null;
-    async function startCamera() {
-      try {
-        setCameraError('');
-        const mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: 'environment',
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          audio: false,
-        });
-        activeStream = mediaStream;
-        setStream(mediaStream);
-        if (videoRef.current) {
-          videoRef.current.srcObject = mediaStream;
-          videoRef.current.play().catch(() => {});
-        }
-      } catch (err) {
-        console.warn('Camera access error:', err);
-        setCameraError('Kamera tidak dapat diakses atau izin kamera ditolak oleh browser. Anda dapat mengunggah foto secara manual lewat tombol "Upload File".');
-      }
-    }
-
-    startCamera();
-
-    return () => {
-      if (activeStream) {
-        activeStream.getTracks().forEach((track) => track.stop());
-      }
-    };
-  }, [isOpen]);
-
-  const handleTakeSnapshot = () => {
-    if (!videoRef.current || !canvasRef.current) return;
-    setIsCapturing(true);
-
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    const width = video.videoWidth || 640;
-    const height = video.videoHeight || 480;
-
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.drawImage(video, 0, 0, width, height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
-      const filename = `foto-setoran-${Date.now().toString().slice(-4)}.jpg`;
-
-      setTimeout(() => {
-        onCapture(dataUrl, filename);
-        setIsCapturing(false);
-        onClose();
-      }, 200);
-    }
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-lg bg-slate-900 rounded-3xl overflow-hidden shadow-2xl border border-emerald-500/30 text-white flex flex-col">
-        {/* Modal Header */}
-        <div className="p-4 px-6 flex items-center justify-between border-b border-white/10 bg-slate-900/80">
-          <div className="flex items-center gap-2.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
-            <h4 className="text-sm font-bold text-white tracking-wide">Kamera Pengambilan Bukti Sampah</h4>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-colors"
-          >
-            <IconX className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Video Viewfinder */}
-        <div className="relative bg-black aspect-[4/3] flex items-center justify-center overflow-hidden">
-          {cameraError ? (
-            <div className="p-6 text-center max-w-sm space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-300 flex items-center justify-center mx-auto border border-amber-400/30">
-                <IconCamera className="w-6 h-6" />
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">{cameraError}</p>
-              <button
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white transition-colors"
-              >
-                Kembali ke Form Setoran
-              </button>
-            </div>
-          ) : (
-            <>
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className={`w-full h-full object-cover transition-opacity duration-200 ${isCapturing ? 'opacity-40' : 'opacity-100'}`}
-              />
-              {/* Focus Crosshair Guide */}
-              <div className="absolute inset-8 border border-white/25 rounded-2xl pointer-events-none flex items-center justify-center">
-                <div className="w-10 h-10 border-t-2 border-l-2 border-emerald-400 absolute top-0 left-0 rounded-tl-lg" />
-                <div className="w-10 h-10 border-t-2 border-r-2 border-emerald-400 absolute top-0 right-0 rounded-tr-lg" />
-                <div className="w-10 h-10 border-b-2 border-l-2 border-emerald-400 absolute bottom-0 left-0 rounded-bl-lg" />
-                <div className="w-10 h-10 border-b-2 border-r-2 border-emerald-400 absolute bottom-0 right-0 rounded-br-lg" />
-                <p className="text-[11px] font-semibold text-white/70 bg-black/40 px-3 py-1 rounded-full backdrop-blur-md">
-                  Posisikan sampah di dalam bingkai
-                </p>
-              </div>
-            </>
-          )}
-          <canvas ref={canvasRef} className="hidden" />
-        </div>
-
-        {/* Shutter Controls */}
-        {!cameraError && (
-          <div className="p-4 px-6 bg-slate-950 flex items-center justify-between">
-            <span className="text-[11px] text-slate-400">Live Camera feed</span>
-            <button
-              type="button"
-              onClick={handleTakeSnapshot}
-              className="flex items-center gap-2 px-6 py-3 rounded-full text-xs font-extrabold bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-slate-950 shadow-lg shadow-emerald-500/30 transition-all hover:scale-105 active:scale-95"
-            >
-              <span className="w-3.5 h-3.5 rounded-full bg-slate-950/80 inline-block animate-pulse" />
-              <span>Jepret Foto Sekarang</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-xs font-semibold text-slate-400 hover:text-white transition-colors"
-            >
-              Batal
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 // ─── Main Page Component ──────────────────────────────────────────────────────
 export default function DashboardPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabId>('beranda');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [expandedArticle, setExpandedArticle] = useState<number | null>(null);
   const [profileSuccessMsg, setProfileSuccessMsg] = useState<string>('');
+  const [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' | 'info' } | null>(null);
+  const [confirmingReward, setConfirmingReward] = useState<RewardItem | null>(null);
   const [greeting, setGreeting] = useState<string>('Selamat Datang');
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const mainScrollRef = useRef<HTMLDivElement>(null);
+
+  const [dropPointsList, setDropPointsList] = useState<DropPointOption[]>([]);
+  const [mitraLocationsState, setMitraLocationsState] = useState<MitraLocation[]>(mitraLocations);
+  const [wasteCategoriesState, setWasteCategoriesState] = useState<WasteItem[]>([]);
+  const [rewardsList, setRewardsList] = useState<RewardItem[]>(availableRewards);
+  const [articlesList, setArticlesList] = useState<EducationArticleItem[]>([]);
 
   // ─── User Profile State ─────────────────────────────────────────────────────
   const [userProfile, setUserProfile] = useState<UserProfile>({
@@ -564,144 +88,392 @@ export default function DashboardPage() {
     email: 'user@ecobank.id',
     phone: '0812-3456-7890',
     address: 'Kec. Syiah Kuala, Kota Banda Aceh',
+    district: 'Kec. Syiah Kuala',
     joinDate: 'September 2026',
     level: 'Level 2 · Green Pioneer',
     idNasabah: 'EB-2026-089',
-    dropPointFavorit: 'Bank Sampah Syiah Kuala',
+    dropPointFavorit: mitraLocations[0].name,
+    payoutMethod: 'GoPay',
+    payoutAccount: '0812-3456-7890',
+    notifVerification: true,
+    notifPickup: true,
     avatarInitial: 'R',
   });
 
-  // Client-side hydration: update greeting, sidebar, and scroll-aware header
+  const notify = (message: string, kind: 'success' | 'error' | 'info' = 'success') => {
+    setToast({ message, kind });
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [impact, setImpact] = useState<Impact>({
+    totalKg: 0,
+    totalPoin: 0,
+    totalEmisi: 0,
+  });
+
+  // Client-side hydration & Supabase initial data fetch
   useEffect(() => {
     setGreeting(getDynamicGreeting());
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setSidebarOpen(false);
     }
-    const el = mainScrollRef.current;
-    if (el) {
-      const handleScroll = () => setHeaderScrolled(el.scrollTop > 20);
-      el.addEventListener('scroll', handleScroll, { passive: true });
-      return () => el.removeEventListener('scroll', handleScroll);
-    }
-    try {
-      const saved = localStorage.getItem('ecobank_user_profile');
-      if (saved) {
-        setUserProfile(JSON.parse(saved));
-      } else {
-        const rawUser = localStorage.getItem('ecobank_user');
-        if (rawUser) {
-          const parsed = JSON.parse(rawUser);
-          if (parsed.nama || parsed.name) {
-            setUserProfile((prev) => ({
-              ...prev,
-              nama: parsed.nama || parsed.name,
-              email: parsed.email || prev.email,
-              avatarInitial: (parsed.nama || parsed.name)[0].toUpperCase(),
-            }));
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('LocalStorage error:', e);
-    }
-  }, []);
 
-  const handleUpdateProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      localStorage.setItem('ecobank_user_profile', JSON.stringify(userProfile));
-      setProfileSuccessMsg('Profil berhasil diperbarui!');
-      setTimeout(() => setProfileSuccessMsg(''), 3500);
-    } catch (e) {
-      console.warn('Save profile error:', e);
+    let isMounted = true;
+
+    async function loadDashboardData() {
+      const { data: { user }, error: authErr } = await supabase.auth.getUser();
+      if (authErr || !user) {
+        router.replace('/login');
+        return;
+      }
+
+      const { data: profile, error: profErr } = await supabase
+        .from('profiles')
+        .select('*, drop_points(id, name)')
+        .eq('auth_user_id', user.id)
+        .single();
+
+      if (profErr || !profile || profile.role !== 'nasabah') {
+        router.replace('/login');
+        return;
+      }
+
+      const [dpRes, wcRes, rewRes, artRes, txRes] = await Promise.all([
+        supabase.from('drop_points').select('*').eq('is_active', true).order('mitra_code', { ascending: true }),
+        supabase.from('waste_categories').select('*').eq('is_active', true).order('name', { ascending: true }),
+        supabase.from('rewards').select('*').eq('is_active', true).order('points_cost', { ascending: true }),
+        supabase.from('education_articles').select('*').eq('is_published', true).order('id', { ascending: true }),
+        supabase
+          .from('transactions')
+          .select('*, drop_points(name)')
+          .eq('user_id', profile.id)
+          .order('created_at', { ascending: false }),
+      ]);
+
+      if (!isMounted) return;
+
+      const preferredDp = Array.isArray(profile.drop_points)
+        ? profile.drop_points[0]
+        : profile.drop_points;
+
+      const joinDateFormatted = profile.joined_at
+        ? new Date(profile.joined_at).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+        : 'September 2026';
+
+      const mappedProfile: UserProfile = {
+        id: profile.id,
+        nama: profile.full_name,
+        email: profile.email,
+        phone: profile.phone || '',
+        address: profile.address || '',
+        district: profile.district || '',
+        joinDate: joinDateFormatted,
+        level: profile.level || 'Level 1 · Eco Starter',
+        idNasabah: profile.member_code,
+        dropPointFavorit: preferredDp?.name || dpRes.data?.[0]?.name || mitraLocations[0].name,
+        preferredDropPointId: preferredDp?.id || profile.preferred_drop_point_id || undefined,
+        payoutMethod: (profile.payout_method as UserProfile['payoutMethod']) || 'GoPay',
+        payoutAccount: profile.payout_account || profile.phone || '',
+        notifVerification: profile.notif_verification ?? true,
+        notifPickup: profile.notif_pickup ?? true,
+        lastLoginAt: profile.last_login_at,
+        role: profile.role,
+        avatarInitial: (profile.full_name || 'N').charAt(0).toUpperCase(),
+        avatarUrl:
+          typeof user.user_metadata?.avatar_url === 'string'
+            ? user.user_metadata.avatar_url
+            : undefined,
+      };
+
+      setUserProfile(mappedProfile);
+      localStorage.setItem('ecobank_user_profile', JSON.stringify(mappedProfile));
+
+      setImpact({
+        totalKg: Number(profile.total_weight_kg || 0),
+        totalPoin: Number(profile.points_balance || 0),
+        totalEmisi: Number(profile.total_co2_saved_kg || 0),
+      });
+
+      if (dpRes.data && dpRes.data.length > 0) {
+        setDropPointsList(
+          dpRes.data.map((dp) => ({
+            id: dp.id,
+            mitraCode: dp.mitra_code,
+            name: dp.name,
+            district: dp.district,
+            address: dp.address,
+            phone: dp.phone,
+            hours: Array.isArray(dp.operating_hours) ? dp.operating_hours[0] || '08:00 - 16:00' : '08:00 - 16:00',
+            status: dp.status || 'Aktif',
+            latitude: dp.latitude,
+            longitude: dp.longitude,
+          }))
+        );
+
+        setMitraLocationsState(
+          dpRes.data.map((dp) => ({
+            id: dp.id,
+            name: dp.name,
+            district: dp.district,
+            address: dp.address,
+            phone: dp.phone || 'Belum Tersedia',
+            openingHours: Array.isArray(dp.operating_hours) ? dp.operating_hours : ['Belum Tersedia'],
+            latitude: dp.latitude,
+            longitude: dp.longitude,
+          }))
+        );
+      }
+
+      if (wcRes.data && wcRes.data.length > 0) {
+        setWasteCategoriesState(
+          wcRes.data.map((wc) => ({
+            id: wc.slug || wc.id,
+            uuid: wc.id,
+            slug: wc.slug,
+            nama: wc.name,
+            name: wc.name,
+            poinPerKg: Number(wc.points_per_kg),
+            emisiPerKg: Number(wc.co2_per_kg),
+          }))
+        );
+      }
+
+      if (rewRes.data && rewRes.data.length > 0) {
+        setRewardsList(
+          rewRes.data.map((r) => ({
+            id: r.reward_code || r.id,
+            uuid: r.id,
+            title: r.title,
+            category: r.category,
+            points: Number(r.points_cost),
+            provider: r.provider,
+            iconBg: r.icon_bg || '#16a34a',
+          }))
+        );
+      }
+
+      if (artRes.data && artRes.data.length > 0) {
+        setArticlesList(
+          artRes.data.map((a) => ({
+            id: a.id,
+            title: a.title,
+            excerpt: a.excerpt,
+            content: a.content,
+            category: a.category,
+            readTime: a.read_time,
+            coverImage: a.cover_image,
+          }))
+        );
+      }
+
+      if (txRes.data) {
+        setTransactions(
+          txRes.data.map((t) => {
+            const dpObj = Array.isArray(t.drop_points) ? t.drop_points[0] : t.drop_points;
+            const createdDate = t.created_at ? new Date(t.created_at) : new Date();
+            return {
+              id: t.id,
+              trxCode: t.transaction_code,
+              type: t.type === 'Tukar' ? 'Tukar' : 'Setor',
+              description: t.description,
+              amount: Number(t.points_amount),
+              date: createdDate.toLocaleDateString('id-ID', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              }),
+              monthGroup: createdDate
+                .toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+                .toUpperCase(),
+              dropPoint: dpObj?.name || t.payout_detail || 'EcoBank',
+              status: t.status,
+              photoUrl: t.photo_url || null,
+              emisi: Number(t.co2_saved_kg || 0),
+              weight: Number(t.weight_kg || 0),
+              wasteDetail: t.waste_detail || undefined,
+            };
+          })
+        );
+      }
     }
+
+    loadDashboardData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [router]);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    localStorage.removeItem('ecobank_user_profile');
+    router.push('/login');
   };
 
-  const [transactions, setTransactions] = useState<Transaction[]>([
-    { id: '1', type: 'Setor', description: 'Botol Plastik (2.0 kg)', amount: 100, date: '12 Okt 2026' },
-    { id: '2', type: 'Tukar', description: 'Voucher e-Wallet GoPay Rp 10.000', amount: -50, date: '10 Okt 2026' },
-    { id: '3', type: 'Setor', description: 'Kardus & Kertas Bekas (5.0 kg)', amount: 150, date: '08 Okt 2026' },
-  ]);
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    localStorage.removeItem('ecobank_user_profile');
+    router.push('/login');
+  };
 
-  const [impact, setImpact] = useState<Impact>({
-    totalKg: 7.0,
-    totalPoin: 200,
-    totalEmisi: 3.8,
-  });
-
-  const handleRedeemReward = (reward: RewardItem) => {
+  const handleRedeemReward = async (reward: RewardItem) => {
     if (impact.totalPoin < reward.points) {
-      alert(`Poin Anda tidak mencukupi (${impact.totalPoin} / ${reward.points} Pts). Silakan setor sampah lagi untuk menambah poin!`);
+      notify(`Poin belum cukup. Saldo Anda ${impact.totalPoin} Pts, sedangkan reward ini memerlukan ${reward.points} Pts.`, 'info');
       return;
     }
 
-    if (confirm(`Tukarkan ${reward.points} Poin dengan "${reward.title}"?`)) {
-      setImpact((prev) => ({
-        ...prev,
-        totalPoin: prev.totalPoin - reward.points,
-      }));
+    setConfirmingReward(reward);
+  };
 
-      const newTx: Transaction = {
-        id: Date.now().toString(),
-        type: 'Tukar',
-        description: reward.title,
-        amount: -reward.points,
-        date: 'Hari ini',
-      };
-      setTransactions((prev) => [newTx, ...prev]);
-      alert(`Selamat! Penukaran "${reward.title}" berhasil diproses.`);
+  const confirmRedeemReward = async (reward: RewardItem) => {
+    setConfirmingReward(null);
+    const newBalance = impact.totalPoin - reward.points;
+    const trxCode = `#TRX-2026-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    const payoutDetail = `${userProfile.payoutMethod || 'GoPay'} · ${userProfile.payoutAccount || userProfile.phone || 'Instan'}`;
+
+    if (!userProfile.id) {
+      notify('Data akun belum siap. Muat ulang halaman, lalu coba kembali.', 'error');
+      return;
+    }
+
+    try {
+      const { error: updErr } = await supabase
+        .from('profiles')
+        .update({ points_balance: newBalance })
+        .eq('id', userProfile.id);
+
+      if (updErr) {
+        notify(`Gagal memperbarui saldo poin: ${updErr.message}`, 'error');
+        return;
+      }
+
+      const { data: insertedTx, error: txErr } = await supabase
+        .from('transactions')
+        .insert({
+          transaction_code: trxCode,
+          user_id: userProfile.id,
+          reward_id: reward.uuid || null,
+          type: 'Tukar',
+          description: reward.title,
+          points_amount: -reward.points,
+          payout_detail: payoutDetail,
+          status: 'Berhasil',
+          verified_at: new Date().toISOString(),
+        })
+        .select()
+        .single();
+
+      if (txErr) {
+        notify(`Gagal mencatat transaksi penukaran: ${txErr.message}`, 'error');
+        return;
+      }
+
+      setImpact((prev) => ({ ...prev, totalPoin: newBalance }));
+      const now = new Date();
+      setTransactions((prev) => [
+        {
+          id: insertedTx?.id || Date.now().toString(),
+          trxCode: insertedTx?.transaction_code || trxCode,
+          type: 'Tukar',
+          description: reward.title,
+          amount: -reward.points,
+          date: now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
+          monthGroup: now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase(),
+          dropPoint: payoutDetail,
+          status: 'Berhasil',
+        },
+        ...prev,
+      ]);
+      notify(`Penukaran ${reward.title} berhasil diproses.`);
+    } catch (error) {
+      console.error('Redeem reward failed:', error);
+      notify('Terjadi gangguan saat menukar poin. Silakan coba kembali.', 'error');
     }
   };
 
   const handleSaveDropoff = async (calculatedData: DropoffPayload) => {
+    if (!userProfile.id) return;
+
+    const trxCode = `#TRX-2026-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    const dropPointName = calculatedData.dropPoint || 'Bank Sampah Induk Sadar Mandiri';
+    const desc = calculatedData.wasteDetail
+      ? `Setoran ${calculatedData.wasteDetail}`
+      : `Setoran Sampah (${(calculatedData.weight || 0).toFixed(1)} kg)`;
+
     try {
-      const res = await fetch('/api/dropoff', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: userProfile.idNasabah,
-          userName: userProfile.nama,
-          wasteType: calculatedData.wasteType || 'sampah-campuran',
-          weight: calculatedData.weight || 1,
-          totalPoin: calculatedData.totalPoin,
-          totalEmisi: calculatedData.totalEmisi,
-        }),
-      });
-      const result = await res.json();
-      if (res.ok) {
-        alert(`Berhasil! Tiket setoran: ${result.data?.ticketId || 'DROP-OK'} (+${calculatedData.totalPoin} Poin)`);
-        const newTx: Transaction = {
-          id: Date.now().toString(),
-          type: 'Setor',
-          description: `Setoran Sampah (${result.data?.ticketId || 'DROP-NEW'})`,
-          amount: calculatedData.totalPoin,
-          date: 'Hari ini',
-        };
-        setTransactions((prev) => [newTx, ...prev]);
-        setImpact((prev) => ({
-          totalKg: Number((prev.totalKg + (calculatedData.weight || 0)).toFixed(1)),
-          totalPoin: prev.totalPoin + calculatedData.totalPoin,
-          totalEmisi: Number((prev.totalEmisi + calculatedData.totalEmisi).toFixed(2)),
-        }));
-      } else {
-        alert('Gagal menyimpan setoran.');
+      let uploadedPhotoUrl: string | null = null;
+      if (calculatedData.photoFile) {
+        const safeName = calculatedData.photoFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const storagePath = `${userProfile.id}/${Date.now()}_${safeName}`;
+        const { error: uploadErr } = await supabase.storage
+          .from('dropoff-photos')
+          .upload(storagePath, calculatedData.photoFile);
+
+        if (!uploadErr) {
+          const { data: urlData } = supabase.storage
+            .from('dropoff-photos')
+            .getPublicUrl(storagePath);
+          uploadedPhotoUrl = urlData.publicUrl;
+        } else {
+          console.warn('Upload photo warning:', uploadErr.message);
+        }
       }
-    } catch (err) {
-      console.error(err);
-      alert('Setoran berhasil dicatat ke sistem.');
+
+      const isUuid = (val?: string) =>
+        Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val));
+
+      const { data: insertedTx, error: txErr } = await supabase
+        .from('transactions')
+        .insert({
+          transaction_code: trxCode,
+          user_id: userProfile.id,
+          drop_point_id: isUuid(calculatedData.dropPointId) ? calculatedData.dropPointId : null,
+          waste_category_id: isUuid(calculatedData.wasteCategoryId) ? calculatedData.wasteCategoryId : null,
+          type: 'Setor',
+          description: desc,
+          waste_detail: calculatedData.wasteDetail || desc,
+          weight_kg: calculatedData.weight || 0,
+          co2_saved_kg: calculatedData.totalEmisi || 0,
+          points_amount: calculatedData.totalPoin,
+          photo_url: uploadedPhotoUrl,
+          notes: calculatedData.notes || null,
+          status: 'Menunggu',
+        })
+        .select()
+        .single();
+
+      if (txErr) {
+        notify(`Gagal mengajukan setoran: ${txErr.message}`, 'error');
+        return;
+      }
+
+      const now = new Date();
       const newTx: Transaction = {
-        id: Date.now().toString(),
+        id: insertedTx?.id || Date.now().toString(),
+        trxCode: insertedTx?.transaction_code || trxCode,
         type: 'Setor',
-        description: `Setoran Sampah Mandiri`,
+        description: desc,
         amount: calculatedData.totalPoin,
-        date: 'Hari ini',
+        date: now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
+        monthGroup: now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase(),
+        dropPoint: dropPointName,
+        status: 'Menunggu',
+        photoUrl: uploadedPhotoUrl || calculatedData.photoUrl || null,
+        emisi: calculatedData.totalEmisi,
+        weight: calculatedData.weight,
+        wasteDetail: calculatedData.wasteDetail,
       };
       setTransactions((prev) => [newTx, ...prev]);
-      setImpact((prev) => ({
-        totalKg: Number((prev.totalKg + (calculatedData.weight || 0)).toFixed(1)),
-        totalPoin: prev.totalPoin + calculatedData.totalPoin,
-        totalEmisi: Number((prev.totalEmisi + calculatedData.totalEmisi).toFixed(2)),
-      }));
+      notify(`Pengajuan setoran ${trxCode} berhasil dikirim dan menunggu verifikasi.`);
+    } catch (err) {
+      console.error(err);
+      notify('Terjadi kesalahan saat mengirim pengajuan setoran. Silakan coba kembali.', 'error');
     }
   };
 
@@ -718,11 +490,35 @@ export default function DashboardPage() {
     setor: { title: 'Setor Sampah', sub: 'Hitung estimasi poin & upload foto bukti setoran' },
     riwayat: { title: 'Riwayat Transaksi', sub: 'Catatan seluruh setoran dan penukaran saldo poin' },
     edukasi: { title: 'Pusat Edukasi Sampah', sub: 'Panduan praktis pemilahan, jenis sampah, dan ekonomi sirkular' },
-    profil: { title: 'Profil Nasabah', sub: 'Kelola informasi identitas akun dan preferensi drop point Anda' },
+    profil: { title: 'Profil Nasabah', sub: 'Kelola informasi identitas akun, kartu anggota digital, dan preferensi layanan' },
   };
 
   return (
     <div className="min-h-screen flex" style={{ background: '#f6fbf7', fontFamily: 'var(--font-sans), "Plus Jakarta Sans", -apple-system, sans-serif' }}>
+      {toast && (
+        <div
+          role={toast.kind === 'error' ? 'alert' : 'status'}
+          aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}
+          className={`fixed right-4 top-20 z-[120] flex w-[calc(100%-2rem)] max-w-sm items-start gap-3 rounded-2xl border bg-white p-4 shadow-xl ${
+            toast.kind === 'error'
+              ? 'border-rose-200 text-rose-900'
+              : toast.kind === 'info'
+                ? 'border-amber-200 text-amber-950'
+                : 'border-emerald-200 text-emerald-950'
+          }`}
+        >
+          <span
+            className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${
+              toast.kind === 'error' ? 'bg-rose-500' : toast.kind === 'info' ? 'bg-amber-500' : 'bg-emerald-500'
+            }`}
+            aria-hidden="true"
+          />
+          <p className="min-w-0 flex-1 text-sm leading-relaxed">{toast.message}</p>
+          <button type="button" onClick={() => setToast(null)} aria-label="Tutup notifikasi" className="shrink-0 rounded-md px-1 text-slate-400 hover:text-slate-700">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+      )}
 
       {/* Mobile overlay */}
       {sidebarOpen && (
@@ -784,7 +580,6 @@ export default function DashboardPage() {
                       ? {
                           background: 'linear-gradient(135deg, rgba(52,211,153,0.22), rgba(16,185,129,0.25))',
                           color: '#6ee7b7',
-                          borderLeft: '4px solid #34d399',
                           boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
                           fontWeight: 600,
                         }
@@ -817,7 +612,11 @@ export default function DashboardPage() {
               }}
             >
               <div className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shadow-md" style={{ background: 'linear-gradient(135deg, #34d399, #10b981)', color: '#064e3b' }}>
-                {userProfile.avatarInitial}
+                {userProfile.avatarUrl ? (
+                  <Image src={userProfile.avatarUrl} alt="" width={40} height={40} unoptimized className="h-full w-full rounded-xl object-cover" />
+                ) : (
+                  userProfile.avatarInitial
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold text-white truncate group-hover:text-emerald-200 transition-colors">
@@ -830,16 +629,6 @@ export default function DashboardPage() {
               <IconChevronRight className="w-4 h-4 text-emerald-300 opacity-60 group-hover:opacity-100 transition-opacity" />
             </button>
 
-            <div className="flex items-center justify-between px-1">
-              <Link href="/" className="text-xs font-semibold flex items-center gap-1.5 transition-colors text-white/50 hover:text-emerald-200">
-                <span>Beranda Publik</span>
-                <span>↗</span>
-              </Link>
-              <Link href="/" className="text-xs font-semibold flex items-center gap-1 transition-colors text-red-300 hover:text-red-200">
-                <IconLogout className="w-3.5 h-3.5" />
-                <span>Keluar</span>
-              </Link>
-            </div>
           </div>
         </div>
       </aside>
@@ -904,8 +693,10 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border backdrop-blur-md"
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border backdrop-blur-md cursor-pointer transition-opacity hover:opacity-85"
               style={headerScrolled ? {
                 background: 'rgba(22,163,74,0.08)',
                 color: '#15803d',
@@ -916,9 +707,9 @@ export default function DashboardPage() {
                 borderColor: 'rgba(52,211,153,0.3)',
               }}
             >
-              <IconStar className="w-3.5 h-3.5 text-amber-400" />
-              <span>{userProfile.level}</span>
-            </span>
+              <IconLogout className="w-3.5 h-3.5" />
+              <span>Keluar</span>
+            </button>
           </div>
         </header>
 
@@ -969,7 +760,7 @@ export default function DashboardPage() {
                       onClick={() => setActiveTab('setor')}
                       className="group inline-flex items-center gap-2.5 font-bold text-xs sm:text-sm px-6 py-3.5 rounded-2xl text-white transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
                       style={{
-                        background: 'linear-gradient(135deg, #4ade80 0%, #22c55e 100%)',
+                        background: 'linear-gradient(135deg, #16a34a 0%, #22c55e 100%)',
                         boxShadow: '0 10px 24px rgba(34, 197, 94, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45)',
                       }}
                     >
@@ -1039,7 +830,7 @@ export default function DashboardPage() {
                     >
                       <div className="flex items-center justify-between gap-4">
                         <span className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-                          Target Hijau Bulan Ini
+                          Target Bulan Ini
                         </span>
                         <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">
                           {Math.min(100, Math.round((impact.totalKg / 10) * 100))}% Tercapai
@@ -1080,10 +871,15 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {/* Spacer halus untuk tab selain Beranda agar wave pembatas selaras dengan header */}
+          {activeTab !== 'beranda' && (
+            <div className="h-4 sm:h-6" />
+          )}
+
           {/* ── GELOMBANG HALUS / WAVE DIVIDER DENGAN TRANSISI LEMBUT ── */}
           <div className="w-full overflow-hidden leading-none pointer-events-none">
             <svg
-              className="relative block w-full h-8 sm:h-12 md:h-16"
+              className={`relative block w-full ${activeTab === 'beranda' ? 'h-8 sm:h-12 md:h-16' : 'h-7 sm:h-9 md:h-11'}`}
               viewBox="0 0 1440 90"
               preserveAspectRatio="none"
               fill="none"
@@ -1100,194 +896,231 @@ export default function DashboardPage() {
         {/* ── WORKSPACE AREA ── */}
         <main className={`flex-1 p-5 md:p-8 w-full mx-auto space-y-6 transition-all duration-300 ${sidebarOpen ? 'max-w-6xl' : 'max-w-7xl'}`}>
 
-          {/* ══════════════════════════════════════
+{/* ══════════════════════════════════════
               TAB 1: BERANDA
           ══════════════════════════════════════ */}
           {activeTab === 'beranda' && (
-            <div className="space-y-6 -mt-3">
+            <div className="space-y-7 pt-1.5">
 
-              {/* 1. Stat Cards Row */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard
-                  label="Sampah Terkumpul"
-                  value={`${impact.totalKg} kg`}
-                  sub="Kontribusi Anda"
-                  icon={<IconWeight className="w-5 h-5" />}
-                  accent="#16a34a"
-                  accentBg="rgba(22,163,74,0.08)"
-                />
-                <StatCard
-                  label="Poin Aktif"
-                  value={`${impact.totalPoin} Pts`}
-                  sub="Saldo reward"
-                  icon={<IconStar className="w-5 h-5" />}
-                  accent="#d97706"
-                  accentBg="rgba(217,119,6,0.08)"
-                />
-                <StatCard
-                  label="CO₂ Dicegah"
-                  value={`${impact.totalEmisi} kg`}
-                  sub="Emisi dihindari"
-                  icon={<IconLeaf className="w-5 h-5" />}
-                  accent="#0284c7"
-                  accentBg="rgba(2,132,199,0.08)"
-                />
-                <StatCard
-                  label="Setoran Berhasil"
-                  value={`${transactions.filter((t) => t.type === 'Setor').length} Kali`}
-                  sub="100% terverifikasi"
-                  icon={<IconCheck className="w-5 h-5" />}
-                  accent="#7c3aed"
-                  accentBg="rgba(124,58,237,0.08)"
-                />
-              </div>
+              {/* 1. Hero Statistic Slider — 4-in-1 Modern Auto Carousel */}
+              <HeroStatSlider
+                impact={impact}
+                setorCount={transactions.filter((t) => t.type === 'Setor').length}
+                onNavigateTab={(tab) => setActiveTab(tab)}
+              />
 
-              {/* 2. Main Grid: Komposisi Sampah & Katalog Penukaran Cepat */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* 2. UNIFIED DASHBOARD ACTIONS WRAPPER (Pembungkus Luar Pemersatu 3 Bagian) */}
+              <div className="rounded-3xl p-5 sm:p-7 bg-[#edf5f0]/70 border border-emerald-900/10 shadow-xs">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
 
-                {/* LEFT: Komposisi Sampah & Drop Point (7 cols) */}
-                <div className="lg:col-span-7 space-y-6">
+                  {/* LEFT: Komposisi Sampah & Drop Point (7 cols) */}
+                  <div className="lg:col-span-7 flex flex-col justify-between gap-5">
 
-                  {/* Komposisi Sampah Saya */}
-                  <div className="bg-white rounded-2xl p-6 border border-emerald-900/10 shadow-sm space-y-5">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-bold text-base text-slate-900">Komposisi Sampah Anda</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">Rincian sampah yang telah Anda setor ke EcoBank</p>
-                      </div>
-                      <button
-                        onClick={() => setActiveTab('setor')}
-                        className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
-                      >
-                        + Setor Baru <IconChevronRight className="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    <div className="space-y-3.5">
-                      {[
-                        { label: 'Botol Plastik (PET/HDPE)', weight: '3.5 kg', pct: 50, color: '#16a34a', icon: 'plastik' },
-                        { label: 'Kardus & Kertas', weight: '2.0 kg', pct: 29, color: '#0284c7', icon: 'kertas' },
-                        { label: 'Kaleng Logam & Alumunium', weight: '1.0 kg', pct: 14, color: '#d97706', icon: 'logam' },
-                        { label: 'Botol & Pecahan Kaca', weight: '0.5 kg', pct: 7, color: '#8b5cf6', icon: 'kaca' },
-                      ].map((item) => (
-                        <div key={item.label} className="p-3 rounded-xl bg-slate-50/70 border border-slate-200/60 space-y-1.5">
-                          <div className="flex items-center justify-between text-xs font-semibold">
-                            <span className="flex items-center gap-2 text-slate-800">
-                              <span className="p-1 rounded bg-white border border-slate-200 text-emerald-600">
-                                <WasteIcon id={item.icon} className="w-3.5 h-3.5" />
-                              </span>
-                              {item.label}
-                            </span>
-                            <span className="text-slate-700">{item.weight} ({item.pct}%)</span>
-                          </div>
-                          <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-                            <div className="h-full rounded-full transition-all duration-500" style={{ width: `${item.pct}%`, background: item.color }} />
-                          </div>
+                    {/* Komposisi Sampah Anda */}
+                    <div className="bg-white rounded-2xl p-5 sm:p-6 border border-emerald-950/10 shadow-xs space-y-4">
+                      {/* Header: Judul + 7.0 kg total + Setor Baru */}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <h3 className="font-bold text-base tracking-tight text-emerald-950">
+                            Komposisi Sampah Anda
+                          </h3>
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                            {impact.totalKg.toFixed(1)} kg total
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Drop Point Terdekat */}
-                  <div className="bg-white rounded-2xl p-6 border border-emerald-900/10 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-bold text-base text-slate-900">Lokasi Drop Point Terdekat</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">Mitra Bank Sampah resmi di area sekitar Anda</p>
+                        <button
+                          onClick={() => setActiveTab('setor')}
+                          className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 transition-colors inline-flex items-center gap-1 shrink-0"
+                        >
+                          + Setor Baru <IconChevronRight className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                      <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
-                        <IconMapPin className="w-4 h-4" />
-                      </span>
-                    </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {nearbyDropPoints.map((dp) => (
-                        <div key={dp.id} className="p-4 rounded-xl bg-emerald-50/40 border border-emerald-100 flex flex-col justify-between space-y-2">
-                          <div>
-                            <div className="flex items-center justify-between text-[11px] font-bold text-emerald-700 mb-1">
-                              <span className="inline-flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                {dp.status}
+                      {/* 4 Baris Sampah */}
+                      <div className="space-y-3.5 pt-1">
+                        {[
+                          { label: 'Botol Plastik (PET/HDPE)', weight: '3.5 kg', pct: 50, barClass: 'bg-emerald-700', icon: 'plastik' },
+                          { label: 'Kardus & Kertas', weight: '2.0 kg', pct: 29, barClass: 'bg-emerald-600', icon: 'kertas' },
+                          { label: 'Kaleng Logam & Alumunium', weight: '1.0 kg', pct: 14, barClass: 'bg-teal-700', icon: 'logam' },
+                          { label: 'Botol & Pecahan Kaca', weight: '0.5 kg', pct: 7, barClass: 'bg-lime-700', icon: 'kaca' },
+                        ].map((item) => (
+                          <div key={item.label} className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-3 text-xs">
+                              <span className="flex items-center gap-2.5 font-semibold text-slate-800 min-w-0">
+                                <span className="w-7 h-7 rounded-lg bg-emerald-50/90 text-emerald-800 border border-emerald-200/60 flex items-center justify-center shrink-0">
+                                  <WasteIcon id={item.icon} className="w-3.5 h-3.5" />
+                                </span>
+                                <span className="truncate">{item.label}</span>
                               </span>
-                              <span>{dp.distance}</span>
-                            </div>
-                            <h4 className="text-xs font-bold text-slate-900 leading-tight">{dp.name}</h4>
-                            <p className="text-[10px] text-slate-500 mt-0.5">{dp.address}</p>
-                          </div>
-                          <div className="pt-2 border-t border-emerald-100/70 flex items-center justify-between text-[10px] text-slate-600">
-                            <span>Jam: {dp.hours}</span>
-                            <span className="font-bold text-emerald-700 cursor-pointer hover:underline">Petunjuk Arah →</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* RIGHT: Penukaran Reward & Riwayat Cepat (5 cols) */}
-                <div className="lg:col-span-5 space-y-6">
-
-                  {/* Penukaran Reward Populer */}
-                  <div className="bg-white rounded-2xl p-6 border border-emerald-900/10 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-bold text-base text-slate-900">Tukar Poin Cepat</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">Saldo Anda: <strong className="text-amber-600">{impact.totalPoin} Pts</strong></p>
-                      </div>
-                      <span className="p-2 rounded-xl bg-amber-50 text-amber-600">
-                        <IconGift className="w-4 h-4" />
-                      </span>
-                    </div>
-
-                    <div className="space-y-3">
-                      {availableRewards.map((rew) => {
-                        const canAfford = impact.totalPoin >= rew.points;
-                        return (
-                          <div key={rew.id} className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/60 flex items-center justify-between gap-3">
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-bold text-slate-800 truncate">{rew.title}</p>
-                              <p className="text-[10px] text-slate-500">{rew.category} · {rew.provider}</p>
-                              <span className="inline-block text-[11px] font-extrabold text-amber-600 mt-0.5">
-                                {rew.points} Pts
+                              <span className="text-slate-600 font-medium tabular-nums shrink-0">
+                                <strong className="font-bold text-slate-900">{item.weight}</strong> · {item.pct}%
                               </span>
                             </div>
-                            <button
-                              onClick={() => handleRedeemReward(rew)}
-                              disabled={!canAfford}
-                              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex-shrink-0"
-                              style={canAfford
-                                ? { background: '#16a34a', color: 'white' }
-                                : { background: '#e2e8f0', color: '#94a3b8', cursor: 'not-allowed' }
+                            <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${item.barClass}`}
+                                style={{ width: `${item.pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Lokasi Drop Point Terdekat */}
+                    <div className="bg-white rounded-2xl p-5 sm:p-6 border border-emerald-950/10 shadow-xs space-y-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-bold text-base tracking-tight text-emerald-950">
+                          Lokasi Drop Point Terdekat
+                        </h3>
+                        <span className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 flex items-center justify-center shrink-0">
+                          <IconMapPin className="w-4 h-4" />
+                        </span>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {mitraLocationsState.slice(0, 2).map((dp, idx) => {
+                          const isNearest = idx === 0;
+                          const distanceLabel = isNearest ? '0.8 km' : '1.6 km';
+                          const hoursLabel = dp.openingHours[0] || '08:00 - 16:00';
+
+                          return (
+                            <div
+                              key={dp.id}
+                              className={
+                                isNearest
+                                  ? 'rounded-xl p-3.5 bg-emerald-50/45 border border-emerald-700/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors'
+                                  : 'rounded-xl p-3.5 bg-white border border-slate-200/90 hover:border-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors'
                               }
                             >
-                              {canAfford ? 'Tukar' : 'Kurang'}
-                            </button>
-                          </div>
-                        );
-                      })}
+                              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                <span
+                                  className={
+                                    isNearest
+                                      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300/80 shrink-0'
+                                      : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200 shrink-0'
+                                  }
+                                >
+                                  <IconNavigation
+                                    className={`w-3 h-3 ${isNearest ? 'text-emerald-700' : 'text-slate-400'}`}
+                                  />
+                                  {distanceLabel}
+                                </span>
+                                <div className="min-w-0">
+                                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                                    {dp.name}
+                                  </h4>
+                                  <p className="text-[11px] text-slate-500 truncate">
+                                    {dp.address}
+                                  </p>
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 mt-0.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 inline-block" />
+                                    {hoursLabel}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <a
+                                href={getGoogleMapsDirectionsUrl(dp)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={
+                                  isNearest
+                                    ? 'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#135431] hover:bg-[#0e3f25] !text-white flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap shadow-xs transition-all active:scale-95'
+                                    : 'px-3.5 py-1.5 rounded-xl text-xs font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1 shrink-0 whitespace-nowrap active:scale-95 transition-all'
+                                }
+                              >
+                                {isNearest ? 'Petunjuk Rute' : 'Rute'}
+                              </a>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
+
                   </div>
 
-                  {/* Riwayat Transaksi Ringkas */}
-                  <div className="bg-white rounded-2xl p-6 border border-emerald-900/10 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-bold text-base text-slate-900">Aktivitas Terkini</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">Setoran dan penukaran terbaru</p>
+                  {/* RIGHT: Tukar Poin Cepat (5 cols) */}
+                  <div className="lg:col-span-5 h-full">
+                    <div id="section-tukar-poin" className="bg-white rounded-2xl p-5 sm:p-6 border border-emerald-950/10 shadow-xs space-y-4 scroll-mt-24 h-full flex flex-col justify-between">
+                      <div className="space-y-3.5">
+                        {/* Header: title + 200 Pts */}
+                        <div className="flex items-center justify-between gap-3 pb-1">
+                          <h3 className="font-bold text-base tracking-tight text-emerald-950">
+                            Tukar Poin Cepat
+                          </h3>
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200/80 shadow-xs tabular-nums">
+                            <IconStar className="w-3.5 h-3.5 text-amber-500" />
+                            {impact.totalPoin} Pts
+                          </span>
+                        </div>
+
+                        {/* 4 Green Reward Cards */}
+                        <div className="space-y-2.5">
+                          {rewardsList.map((rew) => {
+                            const canAfford = impact.totalPoin >= rew.points;
+                            const deficit = Math.max(0, rew.points - impact.totalPoin);
+                            return (
+                              <div
+                                key={rew.id}
+                                className={`rounded-2xl p-3.5 sm:p-4 text-white flex items-center justify-between gap-3 shadow-xs transition-all ${
+                                  canAfford
+                                    ? 'bg-[#155a36] hover:bg-[#124f2f]'
+                                    : 'bg-[#185334]/85 opacity-90'
+                                }`}
+                              >
+                                {/* Left icon */}
+                                <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 text-white">
+                                  <RewardIcon id={rew.id} className="w-5 h-5" />
+                                </div>
+
+                                {/* Middle: Title, Category, Points */}
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs sm:text-sm font-bold text-white truncate leading-snug">
+                                    {rew.title}
+                                  </p>
+                                  <p className="text-[11px] text-emerald-200/80 truncate mt-0.5">
+                                    {rew.category}
+                                  </p>
+                                  <div className="flex items-center gap-2 mt-1">
+                                    <span className="text-xs font-bold text-emerald-300 tabular-nums">
+                                      {rew.points} Pts
+                                    </span>
+                                    {!canAfford && (
+                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/25 text-amber-200 border border-amber-300/40 tabular-nums">
+                                        (- {deficit} Pts)
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Right button */}
+                                {canAfford ? (
+                                  <button
+                                    onClick={() => handleRedeemReward(rew)}
+                                    className="px-4 py-1.5 rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-300 text-white transition-all hover:scale-105 active:scale-95 shrink-0 shadow-xs"
+                                  >
+                                    Tukar
+                                  </button>
+                                ) : (
+                                  <button
+                                    disabled
+                                    className="px-4 py-1.5 rounded-full text-xs font-semibold bg-white/15 text-white/50 cursor-not-allowed shrink-0"
+                                  >
+                                    Kurang
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <button
-                        onClick={() => setActiveTab('riwayat')}
-                        className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
-                      >
-                        Semua <IconChevronRight className="w-3 h-3" />
-                      </button>
                     </div>
-                    <TransactionList transactions={transactions} limit={3} />
                   </div>
 
                 </div>
-
               </div>
+
             </div>
           )}
 
@@ -1295,16 +1128,12 @@ export default function DashboardPage() {
               TAB 2: SETOR SAMPAH (Kalkulator + Live Kamera)
           ══════════════════════════════════════ */}
           {activeTab === 'setor' && (
-            <div className={`mx-auto transition-all duration-300 ${sidebarOpen ? 'max-w-2xl' : 'max-w-3xl'}`}>
-              <div className="bg-white rounded-3xl p-6 md:p-8 border border-emerald-900/10 shadow-sm space-y-6">
-                <div>
-                  <h3 className="font-bold text-xl text-slate-900 leading-snug">Formulir Setoran Sampah</h3>
-                  <p className="text-xs text-slate-500 mt-1.5 leading-relaxed font-normal">
-                    Hitung perolehan poin dari berat sampah dan sertakan foto dokumentasi setoran untuk verifikasi mitra.
-                  </p>
-                </div>
-                <CalculatorSection onSave={handleSaveDropoff} />
-              </div>
+            <div className="w-full pt-1">
+              <CalculatorSection
+                onSave={handleSaveDropoff}
+                dropPoints={dropPointsList}
+                wasteCategories={wasteCategoriesState}
+              />
             </div>
           )}
 
@@ -1312,17 +1141,8 @@ export default function DashboardPage() {
               TAB 3: RIWAYAT TRANSAKSI
           ══════════════════════════════════════ */}
           {activeTab === 'riwayat' && (
-            <div className="bg-white rounded-2xl p-6 md:p-8 border border-emerald-900/10 shadow-sm space-y-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-bold text-lg text-slate-900">Riwayat Seluruh Transaksi</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Daftar lengkap aktivitas setoran sampah dan penukaran saldo reward</p>
-                </div>
-                <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  {transactions.length} Catatan
-                </span>
-              </div>
-              <TransactionList transactions={transactions} />
+            <div className="w-full pt-1">
+              <RiwayatTransaksiSection transactions={transactions} />
             </div>
           )}
 
@@ -1330,495 +1150,95 @@ export default function DashboardPage() {
               TAB 4: EDUKASI SAMPAH
           ══════════════════════════════════════ */}
           {activeTab === 'edukasi' && (
-            <div className="space-y-6">
-              <div
-                className="rounded-3xl p-7 sm:p-8 text-white relative overflow-hidden shadow-lg"
-                style={{ background: 'linear-gradient(135deg, #104929 0%, #176439 60%, #1f7d49 100%)' }}
-              >
-                <div className="flex items-center justify-between gap-6">
-                  <div className="flex items-start gap-4">
-                    <div className="p-3.5 rounded-2xl bg-white/15 text-emerald-200 border border-white/20 flex-shrink-0">
-                      <IconBook className="w-7 h-7" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <h3 className="font-bold text-lg sm:text-xl text-white leading-snug">Panduan Pengelolaan Sampah Bijak</h3>
-                      <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed font-normal max-w-2xl">
-                        Mulai dari rumah Anda! Pelajari cara pemilahan yang tepat, klasifikasi kode plastik, serta bagaimana limbah diubah menjadi nilai sirkular nyata.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 hidden md:block">
-                    <Image
-                      src="/images/maskot_ecobank4.png"
-                      alt="Maskot Edukasi EcoBank"
-                      fill
-                      className="object-contain drop-shadow-lg"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {educationArticles.map((article) => (
-                  <div
-                    key={article.id}
-                    className="bg-white rounded-2xl overflow-hidden border border-emerald-900/10 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
-                  >
-                    <div className="p-6 space-y-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                          {article.category}
-                        </span>
-                        <span className="text-xs text-slate-400 font-normal">{article.readTime}</span>
-                      </div>
-                      <div className="flex items-start gap-3">
-                        <span className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 flex-shrink-0">
-                          {article.icon}
-                        </span>
-                        <h4 className="font-semibold text-sm sm:text-base text-slate-800 leading-snug">{article.title}</h4>
-                      </div>
-                      <p className="text-xs text-slate-500 leading-relaxed font-normal">{article.excerpt}</p>
-
-                      {expandedArticle === article.id && (
-                        <div className="pt-2 p-4 rounded-xl bg-emerald-50/70 text-xs text-slate-700 whitespace-pre-line leading-relaxed border border-emerald-100/80 font-normal">
-                          {article.content}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="p-6 pt-0">
-                      <button
-                        onClick={() => setExpandedArticle(expandedArticle === article.id ? null : article.id)}
-                        className="w-full py-2.5 rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-1.5"
-                        style={expandedArticle === article.id
-                          ? { background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }
-                          : { background: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0' }
-                        }
-                      >
-                        {expandedArticle === article.id ? 'Tutup Artikel' : 'Baca Selengkapnya →'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <EdukasiSection
+              onNavigateSetor={() => setActiveTab('setor')}
+              expandedArticle={expandedArticle}
+              setExpandedArticle={setExpandedArticle}
+              articles={articlesList}
+            />
           )}
 
           {/* ══════════════════════════════════════
               TAB 5: FITUR PROFIL PENGGUNA
           ══════════════════════════════════════ */}
           {activeTab === 'profil' && (
-            <div className="max-w-4xl mx-auto space-y-6">
+            <ProfilSection
+              userProfile={userProfile}
+              setUserProfile={setUserProfile}
+              impact={impact}
+              mitraLocations={mitraLocationsState}
+              profileSuccessMsg={profileSuccessMsg}
+              onSaveProfile={async (updated) => {
+                try {
+                  if (updated.id) {
+                    const { error: updErr } = await supabase
+                      .from('profiles')
+                      .update({
+                        full_name: updated.nama,
+                        phone: updated.phone,
+                        address: updated.address,
+                        district: updated.district || null,
+                        preferred_drop_point_id: updated.preferredDropPointId || null,
+                        payout_method: updated.payoutMethod || 'GoPay',
+                        payout_account: updated.payoutAccount || updated.phone || null,
+                        notif_verification: updated.notifVerification ?? true,
+                        notif_pickup: updated.notifPickup ?? true,
+                      })
+                      .eq('id', updated.id);
 
-              {profileSuccessMsg && (
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 shadow-sm animate-fade-in">
-                  <IconCheck className="w-4 h-4 text-emerald-600" />
-                  <span>{profileSuccessMsg}</span>
-                </div>
-              )}
-
-              {/* Profile Header Card */}
-              <div
-                className="rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-lg"
-                style={{ background: 'linear-gradient(135deg, #104929 0%, #165b34 50%, #1f7746 100%)' }}
-              >
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 relative z-10">
-                  <div className="w-20 h-20 rounded-2xl bg-emerald-300 text-slate-900 flex items-center justify-center text-3xl font-black shadow-xl border-2 border-white/30">
-                    {userProfile.avatarInitial}
-                  </div>
-                  <div className="flex-1 text-center sm:text-left space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <h3 className="text-xl font-extrabold text-white">{userProfile.nama}</h3>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/25 text-emerald-200 border border-emerald-300/30">
-                        <IconShield className="w-3 h-3" />
-                        Nasabah Terverifikasi
-                      </span>
-                    </div>
-                    <p className="text-xs text-emerald-100/80">
-                      ID Nasabah: <strong className="text-white">{userProfile.idNasabah}</strong> · Bergabung sejak {userProfile.joinDate}
-                    </p>
-                    <p className="text-xs text-emerald-200 font-medium">
-                      Peringkat: <strong className="text-white">{userProfile.level}</strong>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Quick stats on banner */}
-                <div className="grid grid-cols-3 gap-3 mt-6 pt-6 border-t border-white/15 text-center">
-                  <div>
-                    <p className="text-[10px] text-emerald-200 font-medium">Total Sampah</p>
-                    <p className="text-lg font-extrabold text-white mt-0.5">{impact.totalKg} kg</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-emerald-200 font-medium">Saldo Poin</p>
-                    <p className="text-lg font-extrabold text-amber-300 mt-0.5">{impact.totalPoin} Pts</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-emerald-200 font-medium">CO₂ Dicegah</p>
-                    <p className="text-lg font-extrabold text-white mt-0.5">{impact.totalEmisi} kg</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Edit Profile Form */}
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-emerald-900/10 shadow-sm space-y-6">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                  <div>
-                    <h4 className="text-base font-bold text-slate-900">Informasi Pribadi & Kontak</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">Perubahan nama akan langsung memperbarui sapaan Anda di Beranda</p>
-                  </div>
-                  <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
-                    <IconEdit className="w-4 h-4" />
-                  </span>
-                </div>
-
-                <form onSubmit={handleUpdateProfile} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">Nama Lengkap</label>
-                      <input
-                        type="text"
-                        value={userProfile.nama}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setUserProfile((prev) => ({
-                            ...prev,
-                            nama: val,
-                            avatarInitial: val ? val[0].toUpperCase() : 'U',
-                          }));
-                        }}
-                        required
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">Alamat Email</label>
-                      <input
-                        type="email"
-                        value={userProfile.email}
-                        onChange={(e) => setUserProfile({ ...userProfile, email: e.target.value })}
-                        required
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">Nomor Handphone / WhatsApp</label>
-                      <input
-                        type="text"
-                        value={userProfile.phone}
-                        onChange={(e) => setUserProfile({ ...userProfile, phone: e.target.value })}
-                        required
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">Mitra Drop Point Utama</label>
-                      <select
-                        value={userProfile.dropPointFavorit}
-                        onChange={(e) => setUserProfile({ ...userProfile, dropPointFavorit: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      >
-                        <option value="Bank Sampah Syiah Kuala">Bank Sampah Syiah Kuala (0.8 km)</option>
-                        <option value="Bank Sampah Ulee Kareng">Bank Sampah Ulee Kareng (1.6 km)</option>
-                        <option value="Bank Sampah Baiturrahman">Bank Sampah Baiturrahman (3.2 km)</option>
-                        <option value="Bank Sampah Banda Raya">Bank Sampah Banda Raya (4.5 km)</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Alamat Tempat Tinggal (Penjemputan Sampah)</label>
-                    <textarea
-                      rows={2}
-                      value={userProfile.address}
-                      onChange={(e) => setUserProfile({ ...userProfile, address: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-
-                  <div className="pt-2 flex justify-end">
-                    <button
-                      type="submit"
-                      className="px-6 py-2.5 rounded-xl text-xs font-bold text-white transition-all shadow-md hover:scale-[1.02]"
-                      style={{ background: 'linear-gradient(135deg, #16a34a, #15803d)' }}
-                    >
-                      Simpan Perubahan Profil
-                    </button>
-                  </div>
-                </form>
-              </div>
-
-              {/* Achievements & Badges */}
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-emerald-900/10 shadow-sm space-y-4">
-                <h4 className="text-base font-bold text-slate-900">Lencana & Prestasi Lingkungan</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {[
-                    { title: 'Pioneer Perdana', desc: 'Menyetor sampah pertama kali', status: 'Diraih', color: '#16a34a' },
-                    { title: 'Penyelamat 3kg CO₂', desc: 'Mencegah emisi > 3 kg karbon', status: 'Diraih', color: '#0284c7' },
-                    { title: 'Sahabat Daur Ulang', desc: 'Menyetor 3 jenis sampah berbeda', status: 'Diraih', color: '#d97706' },
-                  ].map((b) => (
-                    <div key={b.title} className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-900">{b.title}</span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full text-emerald-700 bg-emerald-100">
-                          {b.status}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500">{b.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-            </div>
+                    if (updErr) {
+                      notify(`Gagal menyimpan profil: ${updErr.message}`, 'error');
+                      return;
+                    }
+                  }
+                  localStorage.setItem('ecobank_user_profile', JSON.stringify(updated));
+                  setProfileSuccessMsg('Profil berhasil diperbarui!');
+                  setTimeout(() => setProfileSuccessMsg(''), 3500);
+                } catch (err) {
+                  console.warn('Save profile error:', err);
+                  notify('Profil belum berhasil disimpan. Silakan coba kembali.', 'error');
+                }
+              }}
+            />
           )}
 
         </main>
       </div>
-    </div>
-  );
-}
 
-// ─── Stat Card Component ──────────────────────────────────────────────────────
-function StatCard({ label, value, sub, icon, accent, accentBg }: {
-  label: string; value: string; sub: string;
-  icon: React.ReactNode; accent: string; accentBg: string;
-}) {
-  return (
-    <div className="bg-white rounded-2xl p-5 sm:p-6 border border-emerald-900/10 shadow-sm flex items-start justify-between">
-      <div>
-        <p className="text-xs font-medium text-slate-500 tracking-normal">{label}</p>
-        <p className="text-2xl sm:text-[26px] font-bold text-slate-800 mt-1.5 tracking-tight leading-none">{value}</p>
-        <p className="text-xs text-slate-400 mt-2 flex items-center gap-1 font-normal">
-          <IconTrend className="w-3.5 h-3.5" />
-          <span>{sub}</span>
-        </p>
-      </div>
-      <div className="p-3 rounded-2xl flex-shrink-0" style={{ background: accentBg, color: accent }}>
-        {icon}
-      </div>
-    </div>
-  );
-}
-
-// ─── Calculator Section (Tab "Setor Sampah" dengan Live Kamera Nyata) ─────────
-function CalculatorSection({ onSave }: { onSave: (payload: DropoffPayload) => void }) {
-  const { wasteTypes = [] as WasteItem[] } = useWaste() as { wasteTypes?: WasteItem[] };
-  const [weights, setWeights] = useState<Record<string, number>>({});
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  const [photoName, setPhotoName] = useState<string>('');
-  const [isCameraOpen, setIsCameraOpen] = useState<boolean>(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const handleWeightChange = (id: string, weight: number) => {
-    setWeights((prev) => ({ ...prev, [id]: weight }));
-  };
-
-  const handleFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setPhotoName(file.name);
-    const reader = new FileReader();
-    reader.onload = (ev) => setPhotoPreview(ev.target?.result as string);
-    reader.readAsDataURL(file);
-  }, []);
-
-  const handleCameraCapture = (dataUrl: string, filename: string) => {
-    setPhotoPreview(dataUrl);
-    setPhotoName(filename);
-  };
-
-  const calculateTotal = () => {
-    let totalPoin = 0;
-    let totalEmisi = 0;
-    const calc = new CalculatorContext(new StandardCalculationStrategy());
-    wasteTypes.forEach((item: WasteItem) => {
-      const w = weights[item.id] ?? 0;
-      if (w > 0) {
-        totalPoin += calc.execute(w, item.poinPerKg);
-        totalEmisi += calc.execute(w, item.emisiPerKg);
-      }
-    });
-    return { totalPoin, totalEmisi };
-  };
-
-  const totals = calculateTotal();
-  const totalWeight = Object.values(weights).reduce<number>((sum, v) => sum + Number(v || 0), 0);
-
-  const handleTriggerSave = () => {
-    if (totals.totalPoin > 0) {
-      onSave({
-        totalPoin: totals.totalPoin,
-        totalEmisi: Number(totals.totalEmisi.toFixed(2)),
-        weight: totalWeight,
-      });
-      setWeights({});
-      setPhotoPreview(null);
-      setPhotoName('');
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* 1. Waste Input List */}
-      <div className="space-y-3">
-        <label className="text-xs font-semibold uppercase tracking-wider text-emerald-800 flex items-center gap-2">
-          <span>1. Pilih Jenis & Masukkan Berat Sampah</span>
-        </label>
-        {wasteTypes.map((item: WasteItem) => (
-          <div key={item.id} className="flex items-center gap-3.5 p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 hover:border-emerald-200 transition-colors">
-            <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-emerald-600 flex-shrink-0 shadow-xs">
-              <WasteIcon id={item.id} className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-slate-800 leading-snug">{item.nama || item.name || item.id}</p>
-              <p className="text-xs text-slate-500 font-normal mt-0.5">{item.poinPerKg} Poin/kg · Reduksi {item.emisiPerKg} kg CO₂/kg</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                placeholder="0"
-                value={weights[item.id] || ''}
-                onChange={(e) => handleWeightChange(item.id, parseFloat(e.target.value) || 0)}
-                className="w-20 px-3 py-2 rounded-xl text-xs font-semibold text-right bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-              <span className="text-xs font-medium text-slate-500 w-5">kg</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* 2. Photo Upload Section with Real Camera */}
-      <div className="space-y-2">
-        <label className="text-xs font-semibold uppercase tracking-wider text-emerald-800 flex items-center gap-2">
-          <span>2. Bukti Foto Setoran Sampah</span>
-        </label>
-
-        <div className="relative rounded-2xl overflow-hidden border-2 border-dashed border-emerald-300 bg-emerald-50/30 transition-colors">
-          {photoPreview ? (
-            <div className="relative">
-              <img src={photoPreview} alt="Bukti setoran" className="w-full h-52 object-cover" />
-              <div className="absolute inset-0 flex items-end justify-between p-3.5 bg-gradient-to-t from-black/70 via-transparent to-transparent">
-                <span className="text-white text-xs font-medium truncate max-w-[70%]">{photoName}</span>
-                <button
-                  type="button"
-                  onClick={() => { setPhotoPreview(null); setPhotoName(''); }}
-                  className="p-1.5 rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors shadow"
-                  title="Hapus foto"
-                >
-                  <IconX className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="p-7 text-center">
-              <div className="inline-flex flex-col items-center gap-2.5">
-                <div className="p-3.5 rounded-2xl bg-emerald-100 text-emerald-700">
-                  <IconCamera className="w-7 h-7" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-800">Dokumentasikan Bukti Sampah</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Ambil foto langsung dengan kamera atau unggah dari galeri/file</p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Action Buttons: Explicit Separation between Upload and Direct Camera */}
-        <div className="flex gap-3 pt-1">
-          {/* Button 1: File Picker */}
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all border border-slate-200"
+      {confirmingReward && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="redeem-confirm-title"
+            className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl"
           >
-            <IconUpload className="w-4 h-4" />
-            Upload File Galeri
-          </button>
-
-          {/* Button 2: Real Live Camera */}
-          <button
-            type="button"
-            onClick={() => setIsCameraOpen(true)}
-            className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-sm"
-          >
-            <IconCamera className="w-4 h-4" />
-            Ambil Foto Langsung
-          </button>
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700" aria-hidden="true">
+              <IconGift className="h-5 w-5" />
+            </div>
+            <h2 id="redeem-confirm-title" className="text-lg font-bold text-slate-900">Konfirmasi penukaran</h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              Tukarkan <strong>{confirmingReward.points} poin</strong> untuk <strong>{confirmingReward.title}</strong>?
+            </p>
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmingReward(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => confirmRedeemReward(confirmingReward)}
+                className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+              >
+                Tukarkan poin
+              </button>
+            </div>
+          </section>
         </div>
-
-        <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
-
-        {/* Live Camera Viewfinder Modal */}
-        <LiveCameraModal
-          isOpen={isCameraOpen}
-          onClose={() => setIsCameraOpen(false)}
-          onCapture={handleCameraCapture}
-        />
-      </div>
-
-      {/* Summary Box */}
-      <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
-        <div>
-          <p className="text-[11px] font-semibold text-slate-600">Estimasi Poin Reward</p>
-          <p className="text-xl font-extrabold text-emerald-700 mt-0.5">+{totals.totalPoin} Poin</p>
-        </div>
-        <div className="text-right">
-          <p className="text-[11px] font-semibold text-slate-600">Reduksi Emisi Karbon</p>
-          <p className="text-xl font-extrabold text-sky-700 mt-0.5">{totals.totalEmisi.toFixed(2)} kg CO₂</p>
-        </div>
-      </div>
-
-      {/* Submit Button */}
-      <button
-        onClick={handleTriggerSave}
-        disabled={totals.totalPoin === 0}
-        className="w-full py-3.5 rounded-xl text-sm font-extrabold transition-all shadow-md"
-        style={totals.totalPoin > 0
-          ? { background: 'linear-gradient(135deg, #16a34a, #15803d)', color: 'white' }
-          : { background: '#e2e8f0', color: '#94a3b8', cursor: 'not-allowed' }
-        }
-      >
-        {totals.totalPoin > 0 ? `Simpan & Kirim Setoran (+${totals.totalPoin} Pts)` : 'Masukkan berat sampah terlebih dahulu'}
-      </button>
-    </div>
-  );
-}
-
-// ─── Transaction List Component ───────────────────────────────────────────────
-function TransactionList({ transactions, limit }: { transactions: Transaction[]; limit?: number }) {
-  const displayList = limit ? transactions.slice(0, limit) : transactions;
-  if (displayList.length === 0) {
-    return <p className="text-xs text-center py-6 text-slate-400">Belum ada riwayat transaksi</p>;
-  }
-  return (
-    <div className="space-y-2.5">
-      {displayList.map((tx) => (
-        <div key={tx.id} className="flex items-center gap-3 p-3 rounded-xl bg-slate-50/80 border border-slate-200/60">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-            style={tx.type === 'Setor'
-              ? { background: 'rgba(22,163,74,0.12)', color: '#16a34a' }
-              : { background: 'rgba(217,119,6,0.12)', color: '#d97706' }
-            }
-          >
-            {tx.type === 'Setor' ? <IconCheck className="w-4 h-4" /> : <IconStar className="w-4 h-4" />}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-slate-800 truncate leading-snug">{tx.description}</p>
-            <p className="text-[11px] text-slate-400 font-normal mt-0.5">{tx.date}</p>
-          </div>
-          <span className={`text-xs font-bold flex-shrink-0 ${tx.amount > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-            {tx.amount > 0 ? `+${tx.amount}` : tx.amount} Pts
-          </span>
-        </div>
-      ))}
+      )}
     </div>
   );
 }
