@@ -99,6 +99,7 @@ export type UserProfile = {
   lastLoginAt?: string;
   role?: string;
   avatarInitial: string;
+  avatarUrl?: string;
 };
 
 export const nearbyDropPoints = [
