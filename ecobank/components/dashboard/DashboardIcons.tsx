@@ -1,49 +1,13 @@
 export function EcoBankMark({ size = 38 }: { size?: number }) {
   return (
-    <svg
+    <img
+      src="/images/logo_ecobank.png"
+      alt="EcoBank Logo"
       width={size}
       height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-label="EcoBank Logo"
-      className="flex-shrink-0"
-    >
-      <defs>
-        <linearGradient id="db-lg1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#22c55e" />
-          <stop offset="100%" stopColor="#15803d" />
-        </linearGradient>
-        <linearGradient id="db-lg2" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#dcfce7" />
-          <stop offset="100%" stopColor="#bbf7d0" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M24 2 L41.3 11 L41.3 29 L24 38 L6.7 29 L6.7 11 Z"
-        fill="url(#db-lg1)"
-      />
-      <path
-        d="M24 11 C31 14 35 20 32 26 C29 32 22 33 18 29 C14 25 15 17 20 13 C21.5 11.8 23 11 24 11 Z"
-        fill="url(#db-lg2)"
-      />
-      <path
-        d="M24 11 C23 19 21 26 20 32"
-        stroke="#15803d"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <path d="M23 16 C26 14.5 29 15.5 31 18" stroke="#15803d" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.7" />
-      <path d="M22 21 C25 19.5 29 20.5 31 23" stroke="#15803d" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.7" />
-      <path
-        d="M20 32 L20 37"
-        stroke="#bbf7d0"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <ellipse cx="20" cy="37" rx="4" ry="1.5" fill="#bbf7d0" opacity="0.6" />
-    </svg>
+      style={{ width: size, height: size }}
+      className="object-contain rounded-xl bg-white p-0.5 flex-shrink-0 shadow-sm"
+    />
   );
 }
 

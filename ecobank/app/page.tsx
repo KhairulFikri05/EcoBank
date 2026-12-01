@@ -79,55 +79,14 @@ function getWasteVisual(slugOrName: string) {
 ───────────────────────────────────────────── */
 function EcoBankMark({ size = 40 }: { size?: number }) {
   return (
-    <svg
+    <img
+      src="/images/logo_ecobank.png"
+      alt="EcoBank Logo"
       width={size}
       height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-label="EcoBank Logo"
-    >
-      <defs>
-        <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#22c55e" />
-          <stop offset="100%" stopColor="#15803d" />
-        </linearGradient>
-        <linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#dcfce7" />
-          <stop offset="100%" stopColor="#bbf7d0" />
-        </linearGradient>
-      </defs>
-      {/* Hexagon base */}
-      <path
-        d="M24 2 L41.3 11 L41.3 29 L24 38 L6.7 29 L6.7 11 Z"
-        fill="url(#lg1)"
-      />
-      {/* Leaf shape */}
-      <path
-        d="M24 11 C31 14 35 20 32 26 C29 32 22 33 18 29 C14 25 15 17 20 13 C21.5 11.8 23 11 24 11 Z"
-        fill="url(#lg2)"
-      />
-      {/* Leaf midrib */}
-      <path
-        d="M24 11 C23 19 21 26 20 32"
-        stroke="#15803d"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        fill="none"
-      />
-      {/* Leaf veins */}
-      <path d="M23 16 C26 14.5 29 15.5 31 18" stroke="#15803d" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.7" />
-      <path d="M22 21 C25 19.5 29 20.5 31 23" stroke="#15803d" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.7" />
-      {/* Stem */}
-      <path
-        d="M20 32 L20 37"
-        stroke="#bbf7d0"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      {/* Coin base hint at bottom */}
-      <ellipse cx="20" cy="37" rx="4" ry="1.5" fill="#bbf7d0" opacity="0.6" />
-    </svg>
+      style={{ width: size, height: size }}
+      className="object-contain rounded-xl bg-white p-0.5 flex-shrink-0 shadow-sm"
+    />
   );
 }
 
@@ -948,125 +907,160 @@ export default function LandingPage() {
 
 
 
-      {/* ══════════════════════════════════════
+{/* ══════════════════════════════════════
           MITRA DROP POINT
       ══════════════════════════════════════ */}
-      <section className="py-10" style={{ background: "#f8fdf9" }}>
+      <section className="py-12" style={{ background: "#f8fdf9" }}>
         <div className="max-w-7xl mx-auto px-5 lg:px-10">
           {/* Header row */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
             <div>
-              <span
-                className="inline-block text-xs font-bold uppercase tracking-[0.18em] px-3.5 py-1.5 rounded-full mb-2"
-                style={{ background: "#dcfce7", color: "#15803d", border: "1px solid #bbf7d0" }}
-              >
-                {impactStats.totalDropPoints} Mitra Drop Point Aktif
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] px-3 py-1 rounded-full bg-emerald-100/80 text-emerald-800 border border-emerald-200/80 mb-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                {impactStats.totalDropPoints} Mitra Aktif
               </span>
               <h2
-                className="text-xl md:text-2xl font-extrabold"
-                style={{ color: "#0a1f0e", letterSpacing: "-0.03em" }}
+                className="text-xl md:text-2xl font-extrabold text-[#0a1f0e]"
+                style={{ letterSpacing: "-0.03em" }}
               >
                 Lokasi Penyetoran Sampah
               </h2>
             </div>
-            <p className="text-sm" style={{ color: "#6b7280" }}>
-              Setorkan sampah terpilah ke jaringan mitra aktif kami.
+            <p className="text-xs sm:text-sm text-slate-500">
+              Setorkan sampah terpilah ke jaringan mitra terdekat.
             </p>
           </div>
 
-          {/* Cards grid — 3 columns on md+ */}
+          {/* Cards grid — lebih ringkas & sejajar */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {publicDropPoints.map((dp) => {
               const hours = dp.openingHours?.[0];
-              const showHours = hours && hours !== "Belum Tersedia";
+              const statusText = hours && hours !== "Belum Tersedia" ? hours : "Aktif";
+
               return (
-                <div
+                <article
                   key={dp.id}
-                  className="rounded-xl p-4 bg-white flex flex-col gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                  style={{ border: "1.5px solid #e5f7ea" }}
+                  className="group rounded-2xl p-4 bg-white border border-emerald-100 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
                 >
-                  {/* Badge row */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                      {dp.district}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      {showHours ? hours : "Aktif"}
-                    </span>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                        {dp.district}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        {statusText}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="font-bold text-sm text-slate-900 leading-snug">
+                        {dp.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 leading-relaxed line-clamp-1 mt-0.5">
+                        {dp.address}
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Name + Address */}
-                  <div>
-                    <h3 className="font-bold text-sm text-slate-900 leading-snug mb-1">{dp.name}</h3>
-                    <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">{dp.address}</p>
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                    <a
+                      href={getGoogleMapsDirectionsUrl(dp)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 transition-colors"
+                    >
+                      <span>Petunjuk Arah</span>
+                    </a>
                   </div>
-
-                  {/* Direction link */}
-                  <a
-                    href={getGoogleMapsDirectionsUrl(dp)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs font-bold text-emerald-700 hover:text-emerald-800 self-start"
-                  >
-                    Petunjuk Arah →
-                  </a>
-                </div>
+                </article>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* ══════════════════════════════════════
+{/* ══════════════════════════════════════
           CTA SECTION
       ══════════════════════════════════════ */}
       <section className="py-20 px-5 lg:px-10" style={{ background: "#f8fdf9" }}>
         <div className="max-w-4xl mx-auto">
           <div
-  className="rounded-[32px] p-10 md:p-16 text-center relative overflow-hidden"
-  style={{
-    background: "linear-gradient(145deg,#071c0e,#0f4a24,#16a34a)",
-    boxShadow: "0 24px 80px rgba(22,163,74,0.3)",
-  }}
->
-  {/* BG decorations */}
-  <div className="absolute top-0 right-0 w-72 h-72 rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(255,255,255,0.05), transparent 70%)", transform: "translate(30%,-30%)" }} />
-  <div className="absolute bottom-0 left-0 w-56 h-56 rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(255,255,255,0.04), transparent 70%)", transform: "translate(-30%,30%)" }} />
+            className="rounded-[32px] p-10 md:p-16 text-center relative overflow-hidden"
+            style={{
+              background: "linear-gradient(145deg, #071c0e 0%, #0f4a24 55%, #15803d 100%)",
+              boxShadow: "0 24px 64px -12px rgba(22, 163, 74, 0.28)",
+              border: "1px solid rgba(255, 255, 255, 0.12)",
+            }}
+          >
+            {/* BG decorations */}
+            <div
+              className="absolute top-0 right-0 w-80 h-80 rounded-full pointer-events-none"
+              style={{
+                background: "radial-gradient(circle, rgba(74, 222, 128, 0.14), transparent 70%)",
+                transform: "translate(25%, -30%)",
+              }}
+            />
+            <div
+              className="absolute bottom-0 left-0 w-64 h-64 rounded-full pointer-events-none"
+              style={{
+                background: "radial-gradient(circle, rgba(255, 255, 255, 0.06), transparent 70%)",
+                transform: "translate(-25%, 30%)",
+              }}
+            />
 
-  <div className="relative z-10 space-y-7 flex flex-col items-center">
-    <div className="text-5xl"> <EcoBankMark size={100} /></div>
-    
-    <h2 className="text-3xl md:text-5xl font-extrabold text-white leading-tight text-center" style={{ letterSpacing: "-0.04em" }}>
-      Siap Jadi Bagian dari<br />Gerakan Lingkungan?
-    </h2>
-    
-    {/* justify-center dihapus, ditambahkan text-center */}
-    <p className="text-base md:text-lg max-w-lg mx-auto leading-relaxed text-center" style={{ color: "rgba(187,247,208,0.75)", letterSpacing: "-0.04em" }}>
-      Daftar sekarang dan mulai ubah sampahmu menjadi sesuatu yang berharga. Bersama EcoBank, kita jaga lingkungan untuk generasi mendatang.
-    </p>
-    
-    <div className="flex flex-col sm:flex-row gap-4 justify-center w-full">
-      <Link
-        href="/register"
-        className="font-bold text-sm px-9 py-4 rounded-2xl transition-all duration-200 hover:scale-[1.03]"
-        style={{ background: "linear-gradient(135deg,#f59e0b,#d97706)", color: "white", boxShadow: "0 8px 24px rgba(245,158,11,0.5)" }}
-      >
-        Daftar Gratis Sekarang
-      </Link>
-      
-      {/* Teks tombol yang duplikat di sini sudah diperbaiki & dibersihkan */}
-      <Link
-        href="/login"
-        className="font-semibold text-sm px-9 py-4 rounded-2xl transition-all duration-200 text-center whitespace-nowrap"
-        style={{ background: "rgba(255,255,255,0.1)", border: "1.5px solid rgba(255,255,255,0.2)", color: "white" }}
-      >
-        Sudah punya akun? Masuk
-      </Link>
-    </div>
-  </div>
-</div>
+            <div className="relative z-10 flex flex-col items-center">
+              {/* Badge Logo yang lebih proporsional & elegan */}
+              <div
+                className="mb-7 inline-flex items-center justify-center rounded-2xl bg-white p-2.5 shadow-lg"
+                style={{ boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.25)" }}
+              >
+                <EcoBankMark size={64} />
+              </div>
 
+              <h2
+                className="text-3xl md:text-5xl font-extrabold text-white leading-[1.15] text-center"
+                style={{ letterSpacing: "-0.03em" }}
+              >
+                Siap Jadi Bagian dari
+                <br />
+                Gerakan Lingkungan?
+              </h2>
+
+              <p
+                className="mt-5 text-base md:text-lg max-w-xl mx-auto leading-relaxed text-center"
+                style={{ color: "rgba(220, 252, 231, 0.85)", letterSpacing: "-0.01em" }}
+              >
+                Daftar sekarang dan mulai ubah sampahmu menjadi poin berharga. Bersama EcoBank, kita jaga lingkungan untuk generasi mendatang.
+              </p>
+
+              <div className="mt-9 flex flex-col sm:flex-row gap-4 justify-center items-center w-full">
+                <Link
+                  href="/register"
+                  className="w-full sm:w-auto font-bold text-sm px-8 py-4 rounded-2xl transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 text-center"
+                  style={{
+                    background: "linear-gradient(135deg, #f59e0b, #d97706)",
+                    color: "white",
+                    boxShadow: "0 10px 24px -4px rgba(245, 158, 11, 0.42)",
+                  }}
+                >
+                  Daftar Gratis Sekarang
+                </Link>
+
+                <Link
+                  href="/login"
+                  className="w-full sm:w-auto font-semibold text-sm px-8 py-4 rounded-2xl transition-all duration-200 hover:bg-white/15 text-center whitespace-nowrap"
+                  style={{
+                    background: "rgba(255, 255, 255, 0.09)",
+                    border: "1px solid rgba(255, 255, 255, 0.22)",
+                    color: "white",
+                  }}
+                >
+                  Sudah punya akun? Masuk
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

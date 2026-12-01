@@ -149,7 +149,7 @@ export function EdukasiSection({
             </div>
           </div>
 
-          <div className="relative w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 hidden md:block anim-mascot">
+          <div className="relative w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 hidden md:block anim-mascot transition-transform duration-300 hover:scale-110 hover:rotate-3 active:scale-95 cursor-pointer">
             <Image
               src="/images/maskot_ecobank4.png"
               alt="Maskot Edukasi EcoBank"

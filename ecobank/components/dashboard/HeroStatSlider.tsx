@@ -236,7 +236,7 @@ export function HeroStatSlider({
 
           {/* Right Column: Enlarged Floating Mascot Illustration */}
           <div className="lg:col-span-5 flex items-center justify-center lg:justify-end">
-            <div className="relative w-48 h-48 sm:w-56 sm:h-56 lg:w-64 lg:h-64 flex-shrink-0 anim-mascot">
+            <div className="relative w-48 h-48 sm:w-56 sm:h-56 lg:w-64 lg:h-64 flex-shrink-0 anim-mascot transition-transform duration-300 hover:scale-105 hover:-rotate-3 active:scale-95 cursor-pointer">
               <div
                 className="absolute inset-0 rounded-full blur-3xl opacity-35 pointer-events-none"
                 style={{ background: active.accent }}

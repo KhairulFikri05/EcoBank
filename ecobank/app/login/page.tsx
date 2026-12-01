@@ -117,11 +117,14 @@ export default function LoginPage() {
         <div className="grid grid-cols-1 md:grid-cols-5 bg-white rounded-xl overflow-hidden shadow-2xl">
           <div className="md:col-span-2 bg-emerald-800 text-white p-8 flex flex-col justify-between gap-8">
             <div>
-              <p className="text-base font-semibold">EcoBank</p>
-              <p className="text-sm text-emerald-100 mt-1.5 leading-relaxed">Kelola akun dan mulai ubah sampah menjadi poin nyata.</p>
+              <div className="flex items-center gap-2.5">
+                <img src="/images/logo_ecobank.png" alt="EcoBank Logo" className="w-9 h-9 object-contain rounded-lg bg-white p-0.5 shadow-sm" />
+                <p className="text-base font-semibold">EcoBank</p>
+              </div>
+              <p className="text-sm text-emerald-100 mt-2 leading-relaxed">Kelola akun dan mulai ubah sampah menjadi poin nyata.</p>
             </div>
             <div className="w-48 h-48 sm:w-56 sm:h-56 mx-auto shrink-0">
-              <img src="/images/maskot_ecobank3.png" alt="Maskot EcoBank" className="w-full h-full object-contain anim-float" />
+              <img src="/images/maskot_ecobank3.png" alt="Maskot EcoBank" className="w-full h-full object-contain anim-float transition-transform duration-300 hover:scale-105 hover:-rotate-3 active:scale-95 cursor-pointer" />
             </div>
             <p className="text-sm text-emerald-100">Masuk untuk melihat poin dan aktivitas daur ulang kamu.</p>
           </div>

@@ -310,11 +310,7 @@ export default function DashboardPage() {
     };
   }, [router]);
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    localStorage.removeItem('ecobank_user_profile');
-    router.push('/login');
-  };
+  
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -794,7 +790,7 @@ export default function DashboardPage() {
                     />
 
                     {/* Maskot Besar (Diturunkan ke -top-36 sm:-top-40 agar ujung daun tidak terpotong header) */}
-                    <div className="absolute -top-30 sm:-top-45 -right-2 sm:right-0 w-60 h-60 sm:w-64 sm:h-64 z-0 pointer-events-none select-none">
+                    <div className="absolute -top-30 sm:-top-45 -right-2 sm:right-0 w-60 h-60 sm:w-64 sm:h-64 z-0 select-none anim-mascot transition-transform duration-300 hover:scale-105 hover:-rotate-3 active:scale-95 cursor-pointer">
                       <Image
                         src="/images/maskot_ecobank2.png"
                         alt="Maskot EcoBank"

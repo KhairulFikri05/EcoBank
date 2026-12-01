@@ -15,11 +15,26 @@ import {
 import MitraOsmMap from '@/components/MitraOsmMap';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-type AdminTab = 'overview' | 'nasabah' | 'tracking' | 'analitik' | 'masterdata';
+type AdminTab = 'overview' | 'setoran' | 'nasabah' | 'tracking' | 'analitik' | 'masterdata';
 type TxFilter = 'all' | 'setor' | 'tukar' | 'pending';
 type TimeRange = 'today' | '7d' | '30d' | 'year';
 type TxStatus = 'completed' | 'pending' | 'rejected';
 type Metric = 'kg' | 'co2' | 'nasabah';
+
+interface ScannedNasabahProfile {
+  id: string;
+  member_code: string;
+  full_name: string;
+  email: string;
+  phone?: string | null;
+  district?: string | null;
+  avatar_url?: string | null;
+  points_balance: number;
+  total_weight_kg: number;
+  total_co2_saved_kg: number;
+  level: string;
+  preferred_drop_point_id?: string | null;
+}
 
 interface TransactionItem {
   id: string;
@@ -88,6 +103,7 @@ const ICONS = {
   trash: 'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
   external: 'M15 3h6v6 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
+  qr: 'M3 3h6v6H3z M15 3h6v6h-6z M3 15h6v6H3z M14 14h3v3h-3z M17 17h4v4h-4z M14 19h1v2h-1z M19 14h2v1h-2z',
   map: 'M9 20l-5.447-2.724A1 1 0 0 1 3 16.382V5.618a1 1 0 0 1 1.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0 0 21 18.382V7.618a1 1 0 0 0-.553-.894L15 4m0 13V4m0 0L9 7',
   navigation: 'M3 11l19-9-9 19-2-8-8-2z',
 } as const;
@@ -113,11 +129,14 @@ function Icon({ name, className = 'w-4 h-4' }: { name: keyof typeof ICONS; class
 
 function EcoBankMark({ size = 32 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className="flex-shrink-0" aria-hidden="true">
-      <rect width="48" height="48" rx="10" fill="#047857" />
-      <path d="M24 12 C31 14.5 34 21 31 27 C28 33 21 34 18 30 C15 26 16 19 20 15 C21.5 13.5 23 12.5 24 12 Z" fill="#ecfdf5" />
-      <path d="M24 14 C23 22 21 28 19.5 35" stroke="#047857" strokeWidth="2" strokeLinecap="round" />
-    </svg>
+    <img
+      src="/images/logo_ecobank.png"
+      alt="EcoBank Logo"
+      width={size}
+      height={size}
+      style={{ width: size, height: size }}
+      className="object-contain rounded-lg bg-white p-0.5 flex-shrink-0 shadow-sm"
+    />
   );
 }
 
@@ -372,6 +391,279 @@ export default function AdminPage() {
 
   const [toast, setToast] = useState('');
   const notifRef = useRef<HTMLDivElement>(null);
+
+  // ── Hybrid QR Scan & Catat Setoran State ──
+  const [memberCodeInput, setMemberCodeInput] = useState('');
+  const [scannedProfile, setScannedProfile] = useState<ScannedNasabahProfile | null>(null);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [depositCategoryId, setDepositCategoryId] = useState('');
+  const [depositDropPointId, setDepositDropPointId] = useState('');
+  const [depositWeight, setDepositWeight] = useState('');
+  const [savingDeposit, setSavingDeposit] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const scanTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopCamera = useCallback(() => {
+    if (scanTimerRef.current) {
+      clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'setoran') {
+      stopCamera();
+    }
+    return () => {
+      stopCamera();
+    };
+  }, [activeTab, stopCamera]);
+
+  const lookupMember = useCallback(async (rawCode?: string) => {
+    const code = (rawCode ?? memberCodeInput).trim();
+    if (!code) {
+      setLookupError('Masukkan atau scan kode anggota terlebih dahulu.');
+      return;
+    }
+    setLookupLoading(true);
+    setLookupError('');
+    setScannedProfile(null);
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(code);
+    const query = supabase.from('profiles').select('*');
+    const { data, error } = isUuid
+      ? await query.eq('id', code).maybeSingle()
+      : await query.ilike('member_code', code).maybeSingle();
+
+    setLookupLoading(false);
+
+    if (error || !data) {
+      setLookupError(`Nasabah dengan kode "${code}" tidak ditemukan di database.`);
+      return;
+    }
+
+    const prof: ScannedNasabahProfile = {
+      id: data.id,
+      member_code: data.member_code,
+      full_name: data.full_name,
+      email: data.email,
+      phone: data.phone,
+      district: data.district,
+      avatar_url: data.avatar_url || data.photo_url || null,
+      points_balance: Number(data.points_balance ?? 0),
+      total_weight_kg: Number(data.total_weight_kg ?? 0),
+      total_co2_saved_kg: Number(data.total_co2_saved_kg ?? 0),
+      level: data.level || 'Level 1 · Eco Starter',
+      preferred_drop_point_id: data.preferred_drop_point_id || null,
+    };
+
+    setScannedProfile(prof);
+    if (!depositCategoryId && categories.length > 0) {
+      setDepositCategoryId(categories[0].id);
+    }
+    if (!depositDropPointId) {
+      if (prof.preferred_drop_point_id) {
+        setDepositDropPointId(prof.preferred_drop_point_id);
+      } else if (mitra.length > 0) {
+        setDepositDropPointId(mitra[0].id);
+      }
+    }
+    setToast(`Profil ${prof.full_name} (${prof.member_code}) ditemukan`);
+  }, [memberCodeInput, categories, mitra, depositCategoryId, depositDropPointId]);
+
+  const startCamera = async () => {
+    setCameraError('');
+    if (cameraActive) {
+      stopCamera();
+      return;
+    }
+
+    const BarcodeDetectorCtor = (
+      window as unknown as {
+        BarcodeDetector?: new (opts: { formats: string[] }) => {
+          detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+        };
+      }
+    ).BarcodeDetector;
+
+    if (!BarcodeDetectorCtor) {
+      setCameraError(
+        'Browser Anda belum mendukung BarcodeDetector API bawaan. Gunakan Chrome/Edge/Android atau ketik/tempel kode anggota (mendukung scanner USB).'
+      );
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      streamRef.current = stream;
+      setCameraActive(true);
+
+      setTimeout(() => {
+        if (videoRef.current && streamRef.current) {
+          videoRef.current.srcObject = streamRef.current;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 60);
+
+      const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
+      scanTimerRef.current = setInterval(async () => {
+        if (!videoRef.current || videoRef.current.readyState < 2) return;
+        try {
+          const barcodes = await detector.detect(videoRef.current);
+          const detected = barcodes.find((b) => b.rawValue)?.rawValue?.trim();
+          if (detected) {
+            stopCamera();
+            setMemberCodeInput(detected);
+            await lookupMember(detected);
+          }
+        } catch {
+          // Ignore single frame detection error
+        }
+      }, 300);
+    } catch {
+      setCameraError('Akses kamera ditolak atau perangkat kamera tidak tersedia.');
+      stopCamera();
+    }
+  };
+
+  const handleSaveDeposit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scannedProfile) return;
+
+    const weightNum = parseFloat(depositWeight);
+    if (!Number.isFinite(weightNum) || weightNum <= 0) {
+      setToast('Masukkan berat sampah yang valid (lebih dari 0 kg).');
+      return;
+    }
+
+    const selectedCat = categories.find((c) => c.id === depositCategoryId) || categories[0];
+    if (!selectedCat) {
+      setToast('Pilih kategori sampah terlebih dahulu.');
+      return;
+    }
+
+    const selectedMitra = mitra.find((m) => m.id === depositDropPointId) || mitra[0];
+    const pointsEarned = Math.round(weightNum * selectedCat.poinPerKg);
+    const co2Saved = Number((weightNum * selectedCat.emisiPerKg).toFixed(2));
+    const txCode = `TX-${Date.now().toString().slice(-6)}`;
+    const nowIso = new Date().toISOString();
+
+    const isUuid = (val?: string) =>
+      Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val));
+
+    setSavingDeposit(true);
+
+    const { data: txInserted, error: txErr } = await supabase
+      .from('transactions')
+      .insert({
+        transaction_code: txCode,
+        user_id: scannedProfile.id,
+        drop_point_id: isUuid(selectedMitra?.id) ? selectedMitra?.id : null,
+        waste_category_id: isUuid(selectedCat.id) ? selectedCat.id : null,
+        type: 'Setor',
+        description: `Setor ${selectedCat.nama} (${weightNum} kg)`,
+        waste_detail: selectedCat.nama,
+        weight_kg: weightNum,
+        co2_saved_kg: co2Saved,
+        points_amount: pointsEarned,
+        status: 'Terverifikasi',
+        verified_at: nowIso,
+      })
+      .select('id')
+      .single();
+
+    if (txErr) {
+      setSavingDeposit(false);
+      setToast(`Gagal menyimpan transaksi: ${txErr.message}`);
+      return;
+    }
+
+    const newPoints = scannedProfile.points_balance + pointsEarned;
+    const newWeight = Number((scannedProfile.total_weight_kg + weightNum).toFixed(2));
+    const newCo2 = Number((scannedProfile.total_co2_saved_kg + co2Saved).toFixed(2));
+    const newLevel = computeLevel(newWeight);
+
+    const { error: profErr } = await supabase
+      .from('profiles')
+      .update({
+        points_balance: newPoints,
+        total_weight_kg: newWeight,
+        total_co2_saved_kg: newCo2,
+        level: newLevel,
+      })
+      .eq('id', scannedProfile.id);
+
+    setSavingDeposit(false);
+
+    if (profErr) {
+      setToast(`Transaksi tersimpan, tetapi gagal memperbarui saldo poin: ${profErr.message}`);
+      return;
+    }
+
+    setScannedProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            points_balance: newPoints,
+            total_weight_kg: newWeight,
+            total_co2_saved_kg: newCo2,
+            level: newLevel,
+          }
+        : null
+    );
+
+    setTransactions((prev) => [
+      {
+        id: txCode,
+        dbId: txInserted?.id,
+        userDbId: scannedProfile.id,
+        userId: scannedProfile.member_code,
+        userName: scannedProfile.full_name,
+        type: 'setor',
+        category: selectedCat.nama,
+        weightOrUnit: `${weightNum.toFixed(1)} kg`,
+        weightKg: weightNum,
+        co2SavedKg: co2Saved,
+        points: pointsEarned,
+        time: 'Baru saja',
+        location: selectedMitra?.name || 'Drop Point',
+        status: 'completed',
+      },
+      ...prev,
+    ]);
+
+    setNasabah((prev) =>
+      prev.map((n) =>
+        n.dbId === scannedProfile.id
+          ? {
+              ...n,
+              poin: newPoints,
+              totalKg: newWeight,
+              totalCo2: newCo2,
+              level: newLevel,
+              frekuensi: n.frekuensi + 1,
+            }
+          : n
+      )
+    );
+
+    setDepositWeight('');
+    setToast(`Setoran ${weightNum} kg berhasil! +${pointsEarned} poin ditambahkan ke ${scannedProfile.full_name}.`);
+  };
 
   const fetchAdminData = useCallback(async () => {
     const [txRes, profRes, dpRes, wcRes] = await Promise.all([
@@ -1062,7 +1354,7 @@ export default function AdminPage() {
                 <p className="text-sm text-emerald-100 mt-1.5 leading-relaxed">Catat setoran, verifikasi poin, dan pantau mitra bank sampah.</p>
               </div>
               <div className="w-36 h-36 mx-auto">
-                <img src="/images/maskot_ecobank3.png" alt="Maskot EcoBank" className="w-full h-full object-contain anim-float" />
+                <img src="/images/maskot_ecobank3.png" alt="Maskot EcoBank" className="w-full h-full object-contain anim-float transition-transform duration-300 hover:scale-105 hover:-rotate-3 active:scale-95 cursor-pointer" />
               </div>
               <p className="text-sm text-emerald-100">Khusus petugas dan pengelola unit bank sampah terdaftar.</p>
             </div>
@@ -1142,6 +1434,7 @@ export default function AdminPage() {
   // ═════════════════════════════════════════════════════════════════════════
   const navTabs: { tab: AdminTab; label: string; description: string; icon: keyof typeof ICONS; count?: number }[] = [
     { tab: 'overview', label: 'Ringkasan', description: 'Pantau aktivitas harian', icon: 'dashboard', count: pendingCount || undefined },
+    { tab: 'setoran', label: 'Catat Setoran', description: 'Scan QR & input setoran', icon: 'qr' },
     { tab: 'nasabah', label: 'Nasabah', description: 'Data & saldo poin pengguna', icon: 'users', count: nasabah.length || undefined },
     { tab: 'tracking', label: 'Lokasi mitra', description: 'Peta pin lokasi & detail mitra', icon: 'pin' },
     { tab: 'analitik', label: 'Analitik', description: 'Tren dan dampak', icon: 'chart' },
@@ -1149,6 +1442,7 @@ export default function AdminPage() {
   ];
   const pageTitle: Record<AdminTab, string> = {
     overview: 'Ringkasan',
+    setoran: 'Catat Setoran & Verifikasi Nasabah',
     nasabah: 'Direktori Nasabah',
     tracking: 'Lokasi mitra',
     analitik: 'Analitik',
@@ -1156,6 +1450,7 @@ export default function AdminPage() {
   };
   const pageDescription: Record<AdminTab, string> = {
     overview: 'Pantau dampak, transaksi masuk, dan pekerjaan yang perlu ditindaklanjuti.',
+    setoran: 'Scan QR Code atau masukkan kode anggota untuk mencatat setoran langsung ke saldo nasabah.',
     nasabah: 'Kelola data nasabah terdaftar, akumulasi setoran sampah, dan saldo poin reward.',
     tracking: 'Lihat semua titik mitra dan pilih pin untuk membuka detail lokasi.',
     analitik: 'Bandingkan volume setoran, aktivitas nasabah, dan dampak lingkungan.',
@@ -1541,6 +1836,249 @@ export default function AdminPage() {
                 </div>
                 <p className="mt-2 text-sm text-slate-600">Pilih unit untuk melihat jam operasional dan alamat lengkap. Konfirmasikan jenis material kepada pengelola.</p>
               </section>
+            </div>
+          )}
+
+          {/* ───────── CATAT SETORAN & VERIFIKASI QR NASABAH ───────── */}
+          {activeTab === 'setoran' && (
+            <div className="space-y-6">
+              {/* Panel Hybrid Input & Scan Kamera */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Kiri: Input Kode / Scan Kamera */}
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-900">Verifikasi ID / QR Nasabah</h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Ketik, tempel (paste), gunakan scanner USB, atau klik Scan Kamera untuk memindai QR Code nasabah.
+                      </p>
+                    </div>
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        lookupMember();
+                      }}
+                      className="space-y-3"
+                    >
+                      <label htmlFor="member-code-scan" className="block text-xs font-medium text-slate-700">
+                        Kode Anggota (contoh: EB-2026-089)
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          id="member-code-scan"
+                          type="text"
+                          value={memberCodeInput}
+                          onChange={(e) => setMemberCodeInput(e.target.value)}
+                          onPaste={(e) => {
+                            const pasted = e.clipboardData.getData('text').trim();
+                            if (pasted) {
+                              setMemberCodeInput(pasted);
+                              setTimeout(() => lookupMember(pasted), 50);
+                            }
+                          }}
+                          placeholder="EB-2026-XXX atau scan USB..."
+                          className="flex-1 px-3 py-2.5 rounded-lg text-sm bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 font-mono"
+                        />
+                        <button
+                          type="submit"
+                          disabled={lookupLoading}
+                          className={`px-4 py-2.5 rounded-lg text-sm font-medium bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-60 ${focusRing}`}
+                        >
+                          {lookupLoading ? 'Mencari...' : 'Cari'}
+                        </button>
+                      </div>
+                    </form>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={startCamera}
+                        className={`flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border transition-colors ${focusRing} ${
+                          cameraActive
+                            ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                        }`}
+                      >
+                        <Icon name="qr" className="w-4 h-4" />
+                        {cameraActive ? 'Tutup Kamera' : 'Scan Kamera'}
+                      </button>
+                    </div>
+
+                    {cameraError && (
+                      <p role="alert" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 leading-relaxed">
+                        {cameraError}
+                      </p>
+                    )}
+
+                    {lookupError && (
+                      <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+                        {lookupError}
+                      </p>
+                    )}
+
+                    {/* Video Preview saat Scan Kamera Aktif */}
+                    {cameraActive && (
+                      <div className="relative rounded-xl overflow-hidden bg-slate-950 border border-emerald-500/40 aspect-video">
+                        <video
+                          ref={videoRef}
+                          playsInline
+                          muted
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                          <div className="w-44 h-44 rounded-2xl border-2 border-emerald-400 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
+                        </div>
+                        <span className="absolute bottom-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/70 text-[11px] font-medium text-emerald-200">
+                          Arahkan kamera ke QR Code nasabah
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Kanan: Kartu Profil Nasabah + Form Setoran */}
+                <div className="lg:col-span-7 space-y-4">
+                  {!scannedProfile ? (
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-white/80 p-10 text-center flex flex-col items-center justify-center min-h-[280px]">
+                      <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3 border border-emerald-100">
+                        <Icon name="qr" className="w-6 h-6" />
+                      </div>
+                      <h3 className="text-sm font-semibold text-slate-900">Belum ada nasabah dipilih</h3>
+                      <p className="text-xs text-slate-500 mt-1 max-w-sm">
+                        Scan QR Code nasabah melalui kamera atau masukkan ID anggota di sebelah kiri untuk menampilkan profil dan mencatat setoran.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {/* Kartu Profil Nasabah */}
+                      <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-900 to-emerald-800 text-white p-5 shadow-md">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="flex items-center gap-3.5">
+                            {scannedProfile.avatar_url ? (
+                              <img
+                                src={scannedProfile.avatar_url}
+                                alt={scannedProfile.full_name}
+                                className="w-14 h-14 rounded-full object-cover border-2 border-emerald-300/60 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-14 h-14 rounded-full bg-emerald-500/30 border-2 border-emerald-300/60 flex items-center justify-center text-xl font-bold text-white shrink-0">
+                                {scannedProfile.full_name.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <div>
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/30 mb-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
+                                Terverifikasi
+                              </span>
+                              <h3 className="text-lg font-bold leading-tight">{scannedProfile.full_name}</h3>
+                              <p className="text-xs text-emerald-100/80 font-mono mt-0.5">
+                                ID: {scannedProfile.member_code} · {scannedProfile.level}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="sm:text-right bg-white/10 rounded-xl px-4 py-2.5 border border-white/15">
+                            <p className="text-[11px] uppercase tracking-wider text-emerald-100/80">Saldo Poin Saat Ini</p>
+                            <p className="text-2xl font-extrabold text-amber-300 tabular-nums">
+                              {fmtNum(scannedProfile.points_balance)} <span className="text-xs font-semibold text-white">Poin</span>
+                            </p>
+                            <p className="text-[11px] text-emerald-100/80 tabular-nums">
+                              Total Setoran: {scannedProfile.total_weight_kg.toFixed(1)} kg
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Form Catat Setoran */}
+                      <form onSubmit={handleSaveDeposit} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                        <h3 className="text-sm font-semibold text-slate-900">Catat Setoran Sampah</h3>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label htmlFor="deposit-category" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Kategori Sampah
+                            </label>
+                            <select
+                              id="deposit-category"
+                              value={depositCategoryId || categories[0]?.id || ''}
+                              onChange={(e) => setDepositCategoryId(e.target.value)}
+                              className="w-full px-3 py-2.5 rounded-lg text-sm bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-emerald-700"
+                            >
+                              {categories.map((cat) => (
+                                <option key={cat.id} value={cat.id}>
+                                  {cat.nama} ({cat.poinPerKg} Poin/kg)
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label htmlFor="deposit-weight" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Berat (kg)
+                            </label>
+                            <input
+                              id="deposit-weight"
+                              type="number"
+                              step="0.1"
+                              min="0.1"
+                              required
+                              placeholder="Contoh: 2.5"
+                              value={depositWeight}
+                              onChange={(e) => setDepositWeight(e.target.value)}
+                              className="w-full px-3 py-2.5 rounded-lg text-sm bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-emerald-700"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label htmlFor="deposit-mitra" className="block text-xs font-medium text-slate-700 mb-1.5">
+                            Lokasi Drop Point
+                          </label>
+                          <select
+                            id="deposit-mitra"
+                            value={depositDropPointId || mitra[0]?.id || ''}
+                            onChange={(e) => setDepositDropPointId(e.target.value)}
+                            className="w-full px-3 py-2.5 rounded-lg text-sm bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-emerald-700"
+                          >
+                            {mitra.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name} — {m.district}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Estimasi Poin Real-time */}
+                        {(() => {
+                          const cat = categories.find((c) => c.id === depositCategoryId) || categories[0];
+                          const w = parseFloat(depositWeight) || 0;
+                          const estPts = cat ? Math.round(w * cat.poinPerKg) : 0;
+                          const estCo2 = cat ? (w * cat.emisiPerKg).toFixed(2) : '0.00';
+                          return (
+                            <div className="rounded-lg bg-emerald-50 border border-emerald-200/80 px-4 py-3 flex items-center justify-between text-xs">
+                              <span className="text-emerald-900 font-medium">Estimasi Poin &amp; Dampak:</span>
+                              <span className="font-bold text-emerald-800 tabular-nums">
+                                +{fmtNum(estPts)} Poin · {estCo2} kg CO₂
+                              </span>
+                            </div>
+                          );
+                        })()}
+
+                        <div className="flex justify-end pt-1">
+                          <button
+                            type="submit"
+                            disabled={savingDeposit}
+                            className={`px-5 py-2.5 rounded-lg text-sm font-semibold bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-60 shadow-sm ${focusRing}`}
+                          >
+                            {savingDeposit ? 'Menyimpan...' : 'Simpan Setoran'}
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
