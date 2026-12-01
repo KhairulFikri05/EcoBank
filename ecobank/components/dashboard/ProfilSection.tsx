@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect, useRef, type ChangeEvent } from 'react';
+import Image from 'next/image';
+import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '@/lib/supabase';
 import { UserProfile, Impact } from './types';
 import { MitraLocation } from '@/lib/mitraLocations';
@@ -111,76 +113,10 @@ function IconCard({ className = "w-5 h-5" }: { className?: string }) {
   );
 }
 
-/* ─── Deterministic Inline SVG QR Code ─────────────────────────────── */
+/* ─── Member QR Code ───────────────────────────────────────────────── */
 function MemberQRCode({ value, size = 136 }: { value: string; size?: number }) {
-  const modules = useMemo(() => {
-    const gridSize = 21;
-    const matrix: boolean[][] = Array.from({ length: gridSize }, () =>
-      Array(gridSize).fill(false)
-    );
-
-    const drawFinder = (startR: number, startC: number) => {
-      for (let r = 0; r < 7; r++) {
-        for (let c = 0; c < 7; c++) {
-          const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
-          const isCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          matrix[startR + r][startC + c] = isBorder || isCenter;
-        }
-      }
-    };
-
-    drawFinder(0, 0);
-    drawFinder(0, gridSize - 7);
-    drawFinder(gridSize - 7, 0);
-
-    // Timing patterns
-    for (let i = 8; i < gridSize - 8; i++) {
-      matrix[6][i] = i % 2 === 0;
-      matrix[i][6] = i % 2 === 0;
-    }
-
-    // Deterministic data modules seeded by member ID
-    let seed = 0;
-    for (let i = 0; i < value.length; i++) {
-      seed = (seed * 31 + value.charCodeAt(i)) >>> 0;
-    }
-
-    const isReserved = (r: number, c: number) => {
-      const topLeft = r < 8 && c < 8;
-      const topRight = r < 8 && c >= gridSize - 8;
-      const bottomLeft = r >= gridSize - 8 && c < 8;
-      const timing = r === 6 || c === 6;
-      return topLeft || topRight || bottomLeft || timing;
-    };
-
-    for (let r = 0; r < gridSize; r++) {
-      for (let c = 0; c < gridSize; c++) {
-        if (!isReserved(r, c)) {
-          seed = (seed * 1664525 + 1013904223) >>> 0;
-          matrix[r][c] = (seed & 1) === 1;
-        }
-      }
-    }
-
-    return matrix;
-  }, [value]);
-
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 21 21"
-      shapeRendering="crispEdges"
-      aria-label={`QR Code ${value}`}
-      className="block"
-    >
-      <rect width="21" height="21" fill="#ffffff" />
-      {modules.map((row, r) =>
-        row.map((filled, c) =>
-          filled ? <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#0f172a" /> : null
-        )
-      )}
-    </svg>
+    <QRCodeSVG value={value} size={size} level="M" marginSize={2} title={`QR anggota ${value}`} />
   );
 }
 
@@ -210,11 +146,11 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: () =
 function QRModal({ idNasabah, nama, onClose }: { idNasabah: string; nama: string; onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl p-7 shadow-2xl flex flex-col items-center gap-4 max-w-xs w-full"
+        className="my-auto flex w-full max-w-xs flex-col items-center gap-4 rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between w-full">
@@ -409,6 +345,8 @@ export function ProfilSection({
   const [showQRModal, setShowQRModal] = useState(false);
   const [showPassModal, setShowPassModal] = useState(false);
   const [localToast, setLocalToast] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   // Preferensi pencairan & notifikasi
   const [selectedMethod, setSelectedMethod] = useState<'GoPay' | 'DANA' | 'Rekening Bank'>(
@@ -448,6 +386,52 @@ export function ProfilSection({
 
   function handleEditCancel() {
     setIsEditing(false);
+  }
+
+  async function handleAvatarUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      showToast('Gunakan foto dengan format JPG, PNG, atau WebP.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Ukuran foto maksimal 5 MB.');
+      return;
+    }
+    if (!userProfile.id) {
+      showToast('Data akun belum siap. Muat ulang halaman, lalu coba kembali.');
+      return;
+    }
+
+    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const storagePath = `${userProfile.id}/profile/avatar.${extension}`;
+    setUploadingAvatar(true);
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from('dropoff-photos')
+        .upload(storagePath, file, { upsert: true, contentType: file.type });
+      if (uploadError) throw new Error(uploadError.message);
+
+      const { data } = supabase.storage.from('dropoff-photos').getPublicUrl(storagePath);
+      const avatarUrl = `${data.publicUrl}${data.publicUrl.includes('?') ? '&' : '?'}v=${Date.now()}`;
+      const { error: metadataError } = await supabase.auth.updateUser({
+        data: { avatar_url: avatarUrl },
+      });
+      if (metadataError) throw new Error(metadataError.message);
+
+      const updatedProfile = { ...userProfile, avatarUrl };
+      setUserProfile(updatedProfile);
+      localStorage.setItem('ecobank_user_profile', JSON.stringify(updatedProfile));
+      showToast('Foto profil berhasil diperbarui.');
+    } catch (error) {
+      console.error('Profile photo upload failed:', error);
+      showToast(error instanceof Error ? `Foto profil gagal diperbarui: ${error.message}` : 'Foto profil gagal diperbarui.');
+    } finally {
+      setUploadingAvatar(false);
+    }
   }
 
   function handleEditSave(e: React.FormEvent<HTMLFormElement>) {
@@ -511,9 +495,22 @@ export function ProfilSection({
           <div className="relative z-10 space-y-5">
             {/* Avatar + Name + Badge */}
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-emerald-300 text-slate-900 flex items-center justify-center text-2xl font-black shadow-lg border-2 border-white/30 flex-shrink-0">
-                {userProfile.avatarInitial}
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-white/30 bg-emerald-300 text-2xl font-black text-slate-900 shadow-lg">
+                {userProfile.avatarUrl ? (
+                  <Image src={userProfile.avatarUrl} alt={`Foto profil ${userProfile.nama}`} width={64} height={64} unoptimized className="h-full w-full object-cover" />
+                ) : (
+                  userProfile.avatarInitial
+                )}
               </div>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleAvatarUpload}
+                className="sr-only"
+                aria-label="Pilih foto profil"
+                disabled={uploadingAvatar}
+              />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <h3 className="text-xl font-extrabold text-white leading-tight truncate">{userProfile.nama}</h3>
@@ -525,6 +522,14 @@ export function ProfilSection({
                 <p className="text-xs text-emerald-100/80">
                   ID Nasabah: <strong className="text-white">{userProfile.idNasabah}</strong> · Bergabung sejak {userProfile.joinDate}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  disabled={uploadingAvatar}
+                  className="mt-2 inline-flex min-h-9 items-center rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 disabled:cursor-wait disabled:opacity-70"
+                >
+                  {uploadingAvatar ? 'Mengunggah foto…' : userProfile.avatarUrl ? 'Ganti foto profil' : 'Tambah foto profil'}
+                </button>
               </div>
             </div>
 
