@@ -109,7 +109,7 @@ export default function LoginPage() {
 
       <header className="relative z-10 w-full max-w-5xl mx-auto">
         <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/90 hover:text-white px-3 py-1.5 rounded-lg bg-black/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2">
-          <span aria-hidden="true">←</span> Kembali ke beranda
+          <span aria-hidden="true"></span> Kembali ke beranda
         </Link>
       </header>
 
@@ -201,13 +201,19 @@ export default function LoginPage() {
             </form>
 
             {/* Register link */}
-            <div className="mt-5">
+            <div className="mt-5 flex flex-col gap-3">
               <p className="text-sm text-slate-500">
                 Belum punya akun?{' '}
                 <Link href="/register" className="inline-flex items-center rounded-md bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-200 transition-colors">
                   Daftar sekarang
                 </Link>
               </p>
+              <Link
+                href="/"
+                className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:text-emerald-800 hover:border-emerald-200 hover:bg-emerald-50/60 transition-colors"
+              >
+                <span aria-hidden="true"></span> Kembali ke Beranda
+              </Link>
             </div>
           </div>
         </div>

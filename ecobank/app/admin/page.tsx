@@ -1414,6 +1414,15 @@ export default function AdminPage() {
                 </button>
               </form>
 
+              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col gap-2">
+                <Link
+                  href="/"
+                  className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:text-emerald-800 hover:border-emerald-200 hover:bg-emerald-50/60 transition-colors"
+                >
+                  <span aria-hidden="true">←</span> Kembali ke Beranda
+                </Link>
+              </div>
+
               <p className="mt-5 text-sm text-slate-500">
                 Bukan admin?{' '}
                 <Link href="/login" className="text-emerald-700 font-semibold hover:underline">

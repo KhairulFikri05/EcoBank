@@ -82,22 +82,23 @@ export default function DashboardPage() {
   const [rewardsList, setRewardsList] = useState<RewardItem[]>(availableRewards);
   const [articlesList, setArticlesList] = useState<EducationArticleItem[]>([]);
 
-  // ─── User Profile State ─────────────────────────────────────────────────────
+// ─── User Profile State ─────────────────────────────────────────────────────
+  const [isProfileLoading, setIsProfileLoading] = useState(true);
   const [userProfile, setUserProfile] = useState<UserProfile>({
-    nama: 'Rahmat Hidayat',
-    email: 'user@ecobank.id',
-    phone: '0812-3456-7890',
-    address: 'Kec. Syiah Kuala, Kota Banda Aceh',
-    district: 'Kec. Syiah Kuala',
-    joinDate: 'September 2026',
-    level: 'Level 2 · Green Pioneer',
-    idNasabah: 'EB-2026-089',
-    dropPointFavorit: mitraLocations[0].name,
+    nama: '',
+    email: '',
+    phone: '',
+    address: '',
+    district: mitraLocations[0]?.district ?? 'Kec. Syiah Kuala',
+    joinDate: '',
+    level: 'Level 1 · Eco Starter',
+    idNasabah: '',
+    dropPointFavorit: mitraLocations[0]?.name ?? '',
     payoutMethod: 'GoPay',
-    payoutAccount: '0812-3456-7890',
+    payoutAccount: '',
     notifVerification: true,
     notifPickup: true,
-    avatarInitial: 'R',
+    avatarInitial: '',
   });
 
   const notify = (message: string, kind: 'success' | 'error' | 'info' = 'success') => {
@@ -193,6 +194,7 @@ export default function DashboardPage() {
 
       setUserProfile(mappedProfile);
       localStorage.setItem('ecobank_user_profile', JSON.stringify(mappedProfile));
+      setIsProfileLoading(false);
 
       setImpact({
         totalKg: Number(profile.total_weight_kg || 0),
